@@ -1,7 +1,7 @@
 /* Mod settings: our own menu, drawn on the live view by the frame hook.
  *
  *   hold UP     open / close           UP / DOWN   move           OK   change the value
- *   MENU        close
+ *   MODE        close
  * While it is open every key is swallowed, so the firmware never sees them.
  * It closes by itself when the app leaves the live view. Values are saved at power off. */
 #include "mod.h"
@@ -84,7 +84,7 @@ static void frame(uint16_t *fb, int state)
 
     int fy = y + ph - FTR;
     g_fill(fb, x + 16, fy - 4, PW - 32, 1, C_TRACK, 16);
-    const char *help = "UP/DOWN move   OK change   MENU close";
+    const char *help = "UP/DOWN move   OK change   MODE close";
     g_text(fb, help, x + (PW - g_text_width(help)) / 2, fy + FTR / 2 + asc * 30 / 100, C_DIM, 16);
 }
 

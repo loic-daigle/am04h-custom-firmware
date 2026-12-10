@@ -21,6 +21,7 @@ button press, and keep our own settings.
 | `hooks.py` | every hooked call site + the source list |
 | `make.py` | asset pack + compile + inject on top of a base image (scale read from `theme.h`) |
 | `preview.py` | **see every screen on the PC**: builds, then renders menus + live view + mod menu into `preview/index.html` |
+| `audit.py` | **renders every screen** (all menu rows, sub-menus, date fields, pop-ups, USB, live states, mod menu) and checks the layout rules (inside the screen, no overlaps, centred on pills, margins) → `audit/index.html` |
 | `perf.py` | per-frame cost of our code (instructions, by function) |
 | `live.py` | runs the real live-view display path in the emulator (fake camera image, keys, settings) |
 | `inject.py` | compile, place in the cave, retarget `BL`/`B.W` call sites, recompress, all checks; writes `<out>.syms` |

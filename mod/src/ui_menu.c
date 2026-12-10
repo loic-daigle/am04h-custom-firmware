@@ -124,6 +124,18 @@ static int row_top(int k)
     int g = (FTR_TOP - HDR_BOTTOM - 4 * PILL_H) / 5;
     return HDR_BOTTOM + g + k * (PILL_H + g);
 }
+/* sub-menu (0x1A209): options in a card (old 439,226 256x160), stock pitch 40 from 230, no
+ * margin; ours: 4 slots spread evenly in the card, option text centred on its slot */
+#define SUB_Y0 226
+#define SUB_H  160
+#define SUB_PH TS(26)
+static int sub_k(int y) { return (y >= 230 && y < 390) ? (y - 230) / 40 : -1; }
+static int sub_top(int k)
+{
+    int g = (TS(SUB_H) - 4 * SUB_PH) / 5;
+    return TY(SUB_Y0) + g + k * (SUB_PH + g);
+}
+
 /* draw_text puts the caps' centre at Ycell + 11*SC/2: the Ycell that centres them on mid */
 static int ycell_for(int mid) { return mid - 11 * SC_NUM / (2 * SC_DEN); }
 
@@ -133,6 +145,23 @@ static int streq(const char *a, const char *b)
     while (*a && *a == *b) a++, b++;
     return *a == *b;
 }
+
+static int tab_cx = -1, tab_cy = -1;
+
+/* bounds of the visible glyph of an ICON2 (its art is not always centred in its box) */
+static void icon_ink(const pent_t *e, const uint8_t *d, int *x0, int *y0, int *x1, int *y1)
+{
+    *x0 = e->w; *y0 = e->h; *x1 = 0; *y1 = 0;
+    for (int j = 0; j < e->h; j++)
+        for (int i = 0; i < e->w; i++)
+            if (d[(j * e->w + i) * 2] > 40) {
+                if (i < *x0) *x0 = i;
+                if (i >= *x1) *x1 = i + 1;
+                if (j < *y0) *y0 = j;
+                if (j >= *y1) *y1 = j + 1;
+            }
+    if (*x1 <= *x0) *x0 = 0, *y0 = 0, *x1 = e->w, *y1 = e->h;
+}   /* centre of the active tab chip (TOPBAR) of this page */
 
 static int draw_sprite(const char *name, fw_desc_t *d)
 {
@@ -151,9 +180,15 @@ static int draw_sprite(const char *name, fw_desc_t *d)
         rrect(X, Y, W, PILL_H, R(20), C_ACCENT);
         return 1;
     }
-    if (streq(name, "SELECTBAR_MIDD.GPZP")) { rrect(X, Y, W, TS(22), R(20), C_ACCENT); return 1; }
+    if (streq(name, "SELECTBAR_MIDD.GPZP")) {
+        if (sub_k(d->y) >= 0) Y = sub_top(sub_k(d->y));
+        rrect(X, Y, W, SUB_PH, SUB_PH / 2, C_ACCENT);
+        return 1;
+    }
     if (streq(name, "TOPBAR.GPZP")) {
         rrect_outline(X + TS(3), Y + TS(7), TS(45), TS(25), R(20), R(5), C_ACCENT, C_TINT);
+        tab_cx = X + TS(3) + TS(45) / 2;            /* the active tab icon is centred on this chip */
+        tab_cy = Y + TS(7) + TS(25) / 2;
         return 1;
     }
     if (streq(name, "SELECTBOX_SUB.GPZP")) { rrect_outline(X, Y, W, H, R(30), R(3), C_TRACK, C_CARD); return 1; }
@@ -181,9 +216,15 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
     if (e) {
         /* icons keep their old position; the hi-res art is centred on the scaled 32x32 box */
         int X = TX(d->x) + (TS(d->w) - e->w) / 2, Y = TY(d->y) + (TS(d->h) - e->h) / 2;
-        if (d->x == 402 && row_k(d->y) >= 0) Y = row_top(row_k(d->y)) + (PILL_H - e->h) / 2;  /* row icon */
+        int ix0, iy0, ix1, iy1;
+        icon_ink(e, data, &ix0, &iy0, &ix1, &iy1);
+        if (d->x == 402 && row_k(d->y) >= 0)                                                   /* row icon */
+            Y = row_top(row_k(d->y)) + PILL_H / 2 - (iy0 + iy1) / 2;
         else if (d->y >= 381) Y = FTR_MID - e->h / 2;                                          /* footer */
-        if (mode == 3) g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);   /* active tab: glyph on its tile */
+        if (mode == 3) {                                                 /* active tab: centred on its chip */
+            if (tab_cx >= 0) X = tab_cx - (ix0 + ix1) / 2, Y = tab_cy - (iy0 + iy1) / 2;
+            g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);
+        }
         else g_icon2w(cv, e, data, X, Y, mode == 2 ? C_SELTXT : C_TEXT); /* rows: glyph only, dark on the pill */
         return;
     }
@@ -238,6 +279,16 @@ int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
     draw_text(s, TX(td->x), ycell_ovr >= 0 ? ycell_ovr : TY(td->y), map_color(td->color));
     fw_free(s);
     return 0;
+}
+
+/* sub-menu option texts (0x1A390): centred on their slot */
+int hk_sub_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
+{
+    int k = sub_k(td->y);
+    if (k >= 0 && !cap_on) ycell_ovr = ycell_for(sub_top(k) + SUB_PH / 2);
+    int r = hk_text(canvas, td, mode);
+    ycell_ovr = -1;
+    return r;
 }
 
 /* Row labels of the main pages (0x19945 at 0x199FE). Draws the label, then asks the firmware's

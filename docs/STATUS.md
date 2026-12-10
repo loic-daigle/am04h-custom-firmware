@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v18)
+## Ours today (v19)
 
 | Area | State |
 |---|---|
@@ -25,7 +25,7 @@ nothing to add.
 | Mod settings menu | hold UP in live view; values saved with the firmware's config at power off |
 | Key HUD | debug: shows the key index and hold time of every press |
 
-Everything above is checked on the PC on every build: `mod/verify.py` (16 menu screens, real
+Everything above is checked on the PC on every build: `mod/audit.py` (50 screens against the layout rules), `mod/verify.py` (16 menu screens, real
 firmware code), `mod/test_system.py` (display path, keys, mod menu, settings, status icons),
 `mod/perf.py` (cost per frame: ~0.6 M instructions).
 

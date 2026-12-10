@@ -208,3 +208,5 @@ int hk_menu_mode(uint8_t *a0, uint8_t *a1, uint32_t *a2, uint32_t *a3)
     *a2 = 259;                                         /* last tab: leave, the stock way */
     return fw_mode(a0, a1, a2, a3);
 }
+
+void menu_debug(int *t, int *r, int *o) { *t = tab; *r = row; *o = own_sub; }

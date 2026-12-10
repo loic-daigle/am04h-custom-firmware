@@ -25,6 +25,8 @@ def make(base, out, work=None):
     subprocess.run([sys.executable, os.path.join(HERE, "assetpack.py"), pack, str(n / d)], check=True)
     args = subprocess.run([sys.executable, os.path.join(HERE, "hooks.py")], check=True,
                           capture_output=True, text=True).stdout.splitlines()[-1].split()
+    for d in os.environ.get("MOD_DEFINES", "").split():   # e.g. MOD_DEFINES=DEBUG_OVERLAY
+        args += ["-D", d]
     subprocess.run([sys.executable, os.path.join(HERE, "inject.py"), base, out,
                     *[os.path.join(HERE, "src", s) for s in hooks.SOURCES], *args, "--assets", pack],
                    check=True, stdout=subprocess.DEVNULL if "-q" in sys.argv else None)

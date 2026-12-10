@@ -51,16 +51,23 @@ int hk_present(void *queue, uint16_t *frame)
 typedef void (*kfn_t)(uint16_t *);
 static kfn_t orig[2][KEY_N];
 
+/* diagnostics (debug overlay, features/debug.c): what the key task last did */
+volatile uint32_t dbg_keys, dbg_orig_in, dbg_orig_out, dbg_last_key, dbg_swallowed, dbg_dropped;
+
 static void dispatch(uint16_t *p, int ev)
 {
+    dbg_keys++;
     uint32_t off = (uint32_t)p - (KTAB + 0x3a);
     uint32_t i = off / 12;
-    if (off % 12 || i >= KEY_N) return;
+    if (off % 12 || i >= KEY_N) { dbg_dropped++; return; }
     int dur = *p;
+    dbg_last_key = i | (uint32_t)ev << 4 | (uint32_t)(dur & 0xff) << 8;
     for (const feature_t *const *f = features; *f; f++)
-        if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; return; }
+        if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }
     kfn_t fn = orig[ev][i];
+    dbg_orig_in++;
     if (fn) fn(p);
+    dbg_orig_out++;
 }
 static void kw_press(uint16_t *p) { dispatch(p, KEV_RELEASE); }
 static void kw_long(uint16_t *p) { dispatch(p, KEV_LONG); }

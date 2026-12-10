@@ -79,7 +79,7 @@ KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
            "features/features.c", "features/crosshair.c", "features/modmenu.c",
-           "features/freeze.c", "screens.c", "menu.c"]
+           "features/freeze.c", "features/debug.c", "screens.c", "menu.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

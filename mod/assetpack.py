@@ -117,6 +117,11 @@ def osd_entries():
         0x141D2C: lambda: O.sd("ok"), 0x14152C: lambda: O.sd("missing"), 0x140D2C: lambda: O.sd("locked"),
         0x15752C: O.camera_photo, 0x157D2C: O.camera_video, 0x129E2C: O.camera_video, 0x156D2C: O.playback,
         0x143D2C: O.record_dot, 0x15BD2C: O.play, 0x158D2C: O.pause,
+        0x14052C: lambda: O.timer("1"), 0x13FD2C: lambda: O.timer("2"), 0x13F52C: lambda: O.timer("3"),
+        0x13ED2C: lambda: O.timer("5"), 0x13E52C: lambda: O.timer("10"),
+        0x15852C: O.key_protect, 0x12962C: O.speaker,
+        0x12862C: lambda: O.volume_bar(False), 0x128E2C: lambda: O.volume_bar(True),
+        0x12B62C: lambda: O.ok_pill(True), 0x12A62C: lambda: O.ok_pill(False),
     }
     out = []
     for key, fn in designs.items():

@@ -43,10 +43,11 @@ ICONS = {o + SHIFT: n for o, n in {  # offset in decompressed code -> name
 class Icon:
     """Draw strokes twice: a wide dark halo, then the coloured stroke on top."""
 
-    def __init__(self, size=None):
+    def __init__(self, size=None, wide=1):
         self.n = size or SIZE                    # output size in px; designs use 32-unit coordinates
-        self.col = Image.new("RGB", (self.n * SS, self.n * SS), HALO)
-        self.alpha = Image.new("L", (self.n * SS, self.n * SS), 0)      # halo coverage (what is opaque)
+        self.wide = wide                         # 2 = a 64x32 design (OK pills)
+        self.col = Image.new("RGB", (self.n * wide * SS, self.n * SS), HALO)
+        self.alpha = Image.new("L", (self.n * wide * SS, self.n * SS), 0)      # halo coverage (what is opaque)
         self.dc = ImageDraw.Draw(self.col)
         self.da = ImageDraw.Draw(self.alpha)
         self.ops = []
@@ -100,12 +101,20 @@ class Icon:
                 self._draw(d, ("line", pts + [pts[0]], colour, width), halo)
 
     def render(self):
+        self.render_ops()
+        return self.finish()
+
+    def render_ops(self):
         for op in self.ops:
             self._draw(self.da, op, True)
         for op in self.ops:
             self._draw(self.dc, op, False)
-        col = quantize(self.col.resize((self.n, self.n), Image.BOX))
-        a = self.alpha.resize((self.n, self.n), Image.BOX)
+        self.ops = []
+        return None, None
+
+    def finish(self):
+        col = quantize(self.col.resize((self.n * self.wide, self.n), Image.BOX))
+        a = self.alpha.resize((self.n * self.wide, self.n), Image.BOX)
         return col, a
 
 
@@ -258,6 +267,66 @@ def playback():
     ic.rrect((5, 5, 27, 27), 4, WHITE, 2)
     ic.poly([(13, 11), (21, 16), (13, 21)], WHITE, 2, fill=WHITE)
     return ic.render()
+
+
+def _text(ic, xy, txt, size, colour):
+    """Text drawn into both layers (halo + colour), centred on xy (32-unit coordinates)."""
+    from PIL import ImageFont
+    f = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts",
+                                        "Inter-Bold.otf"), int(ic.s(size)))
+    x, y = ic.s(xy[0]), ic.s(xy[1])
+    ic.da.text((x, y), txt, font=f, fill=255, anchor="mm", stroke_width=int(ic.s(1.2)), stroke_fill=255)
+    ic.dc.text((x, y), txt, font=f, fill=colour, anchor="mm")
+
+
+def timer(label):
+    # Lucide "timer" + the seconds / count as a badge
+    ic = Icon()
+    ic.circle((13, 17), 9, WHITE, 2)
+    ic.line([(13, 17), (13, 12)], WHITE, 2)
+    ic.line([(10, 4.5), (16, 4.5)], WHITE, 2)
+    col, a = ic.render_ops()
+    _text(ic, (24.5, 24), label, 11, AMBER)
+    return ic.finish()
+
+
+def key_protect():
+    # Lucide "lock"
+    ic = Icon()
+    ic.rrect((7, 14, 25, 27), 3, WHITE, 2)
+    ic.line([(11, 14), (11, 10), (12.2, 7), (16, 5.5), (19.8, 7), (21, 10), (21, 14)], WHITE, 2)
+    return ic.render()
+
+
+def speaker():
+    # Lucide "volume-2"
+    ic = Icon()
+    ic.poly([(5, 12.5), (10, 12.5), (16, 7), (16, 25), (10, 19.5), (5, 19.5)], WHITE, 2)
+    ic.line(list(_arc_pts(16, 16, 5, -45, 45)), WHITE, 2)
+    ic.line(list(_arc_pts(16, 16, 10, -50, 50)), WHITE, 2)
+    return ic.render()
+
+
+def volume_bar(on):
+    ic = Icon()
+    c = AMBER if on else WHITE
+    ic.rrect((14, 7, 18, 25), 2, c, 1, fill=c)
+    return ic.render()
+
+
+def ok_pill(playing):
+    ic = Icon(wide=2)
+    ic.rrect((3, 6, 61, 26), 10, WHITE, 2)
+    col, a = ic.render_ops()
+    _text(ic, (20, 16.5), "OK", 12, WHITE)
+    if playing:
+        ic.dc.polygon([(ic.s(39), ic.s(10.5)), (ic.s(49), ic.s(16)), (ic.s(39), ic.s(21.5))], fill=GREEN)
+        ic.da.polygon([(ic.s(37.5), ic.s(8.5)), (ic.s(51), ic.s(16)), (ic.s(37.5), ic.s(23.5))], fill=255)
+    else:
+        for x in (39, 45):
+            ic.dc.rectangle([ic.s(x), ic.s(10.5), ic.s(x + 3.5), ic.s(21.5)], fill=WHITE)
+            ic.da.rectangle([ic.s(x - 1.5), ic.s(9), ic.s(x + 5), ic.s(23)], fill=255)
+    return ic.finish()
 
 
 def build_icons():

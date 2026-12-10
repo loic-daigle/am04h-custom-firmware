@@ -72,6 +72,35 @@ def main(path, ref=None):
     m.key("MODE")                                  # that message, handled by the menu loop
     check(m.exited and m.state()[2] == 0x100, "the menu closes from the Tools tab, back to video")
 
+    # firmware settings run by our code: exposure previews live, MODE puts it back, OK keeps it
+    m = MenuSim(path, 0x100); m.path = path
+    ev = lambda: m.u.mem_read(0x193b6c + 0x15, 1)[0]
+    live = []
+    from unicorn.arm_const import UC_ARM_REG_R0 as R0
+    m.s.stub(0x368f0, lambda uc: live.append(uc.reg_read(R0)) or 0)
+    e0 = ev()
+    m.key("DOWN"); m.key("DOWN"); m.key("OK"); m.key("DOWN")
+    check(ev() == (e0 + 1) % 13 and live[-1:] == [(e0 + 1) % 13], f"Exposure: moving previews live ({e0} -> {ev()}, sensor {live})")
+    m.key("MODE")
+    check(ev() == e0 and live[-1] == e0, "MODE restores the exposure")
+    m.key("OK"); m.key("DOWN"); m.key("DOWN"); m.key("OK")
+    check(ev() == (e0 + 2) % 13, f"OK keeps the new exposure ({ev()})")
+    fr = bytes(m.u.mem_read(m.frame, 1024 * 600 * 2))
+    # Setup > Light frequency (row 4) applies to the sensor through 0x3D451
+    m = MenuSim(path, 0x100); m.path = path
+    lf = []
+    m.s.stub(0x3d450, lambda uc: lf.append(uc.reg_read(R0)) or 0)
+    f0 = m.u.mem_read(0x193b6c + 0x22, 1)[0]
+    m.key("DOWN"); m.key("MODE"); m.key("MODE")
+    for _ in range(4): m.key("DOWN")
+    m.key("OK"); m.key("DOWN"); m.key("OK")
+    f1 = m.u.mem_read(0x193b6c + 0x22, 1)[0]
+    check(f1 == 1 - f0 and lf == [f1], f"Light frequency applied to the sensor ({f0} -> {f1}, {lf})")
+    # Photo size: honest labels in our option card
+    m = MenuSim(path, 0x101); m.path = path
+    m.key("OK")
+    m.png("/tmp/photo_res.png", (380, 130, 720, 420))
+
     # stock item through our page: Video > Date stamp (row 2) -> second option
     m = MenuSim(path, 0x100); m.path = path
     before = m.u.mem_read(0x193b6c, 0x60)

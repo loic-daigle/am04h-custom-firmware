@@ -230,6 +230,24 @@ def main(path, out):
     for i, b in enumerate((cal2, bar, meas2)): sh.paste(png2(b), (0, i * (H + 10)))
     sh.save(os.path.splitext(out)[0] + "_scale.png")
 
+    # idle (screen saver / auto off): held at 0 while recording or playing, on HDMI, frozen, calibrating
+    seen = []
+    s.stub(0xfbf0, lambda uc: seen.append(struct.unpack('<I', bytes(uc.mem_read(0x1936dc, 4)))[0]) or 0)
+    def idle(rec=0, disp=1):
+        u.mem_write(0x1936dc, struct.pack('<I', 5000))
+        u.mem_write(0x16a3a8, bytes([rec])); u.mem_write(0x169d48, bytes([disp]))
+        s.call(syms["hk_idle"] | 1)
+        return seen[-1]
+    tick(5000)
+    check(idle() == 5000, "idle time counts when nothing is going on")
+    check(idle(rec=1) == 0, "recording / playing a video: idle time held (no screen saver, no auto off)")
+    check(idle(disp=3) == 0, "on HDMI: idle time held")
+    s.call(syms["sys_keep_awake"] | 1)
+    check(idle() == 0, "a feature asked to stay awake (frozen picture, calibration)")
+    tick(2500)
+    check(idle() == 5000, "2 s later without a new request: counting again")
+    u.mem_write(0x169d48, b"\x01"); u.mem_write(0x16a3a8, b"\x00")
+
     # power off: once 0x14355 has started (its first call is hooked), no overlay on the logo
     s.stub(0x123a4, lambda uc: 0)
     u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))

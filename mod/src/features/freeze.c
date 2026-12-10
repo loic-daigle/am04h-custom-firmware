@@ -45,7 +45,9 @@ int hk_copy(const void *src, void *dst, uint32_t size, uint32_t a3, uint32_t a4)
 static void frame(uint16_t *fb, int state)
 {
     if (!state) return;                          /* powering off */
-    if (!want || !saved || !font_ok()) return;
+    if (!want || !saved) return;
+    sys_keep_awake();                            /* looking at a frozen picture: stay on */
+    if (!font_ok()) return;
     const char *s = "FROZEN";
     int asc = font_ascent(), w = g_text_width(s) + asc * 2, h = asc * 2;
     int x = FB_W - w - 16, y = 16;

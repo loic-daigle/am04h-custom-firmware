@@ -129,6 +129,7 @@ static void frame(uint16_t *fb, int state)
     if (!font_ok() || ((volatile uint8_t *)0x169D48)[0x28] == 3) return;   /* message card up */
     char s[48], *q = s;
     if (cal) {
+        sys_keep_awake();                        /* lining up a ruler: stay on */
         calipers(fb, gap, C_ACCENT);
         q = fmt_s(q, "Lines on ");
         q = fmt_u(q, (uint32_t)cal_ref);

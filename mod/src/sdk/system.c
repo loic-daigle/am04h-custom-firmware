@@ -46,6 +46,31 @@ int hk_present(void *queue, uint16_t *frame)
     return fw_qpush(queue, frame);
 }
 
+/* ------------------------------------------------------------------ idle: screen saver, auto off
+ * 0xFBF0 (peripheral task, every scan) counts idle time in [0x1936DC] (+4 per call, >> 7 = s),
+ * reset by any key (0xF7BC). Past the Screen saver delay it turns the backlight off; past the
+ * Auto power off delay it powers off. Stock already skips auto off while recording
+ * ([0x16A3A8] != 0) but not the screen saver, so the screen went dark mid-recording, and on
+ * HDMI both still ran (nobody touches the keys while watching a TV). We hook its call (0x109DC):
+ * while something is going on, the idle time stays at 0. */
+#define IDLE      (*(volatile uint32_t *)0x1936dc)
+#define RECORDING (*(volatile uint8_t *)0x16a3a8)
+#define DISP_MODE (*(volatile uint8_t *)0x169d48)       /* 1 LCD, 3 HDMI */
+#define fw_idle   ((void (*)(void))0xfbf1)
+static volatile uint32_t awake_until;
+volatile uint32_t dbg_idle_held;
+
+void sys_keep_awake(void) { awake_until = fw_ticks() + 2000; }
+
+void hk_idle(void)
+{
+    if (RECORDING || DISP_MODE == 3 || (int32_t)(awake_until - fw_ticks()) > 0) {
+        IDLE = 0;
+        dbg_idle_held++;
+    }
+    fw_idle();
+}
+
 /* ------------------------------------------------------------------ keys */
 #define KTAB 0x16a38cu
 typedef void (*kfn_t)(uint16_t *);

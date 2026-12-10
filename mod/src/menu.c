@@ -32,7 +32,20 @@
 #define fw_post   ((void (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))0x1d9)  /* queue, msg, data, len, 0 */
 
 /* ------------------------------------------------------------------ the table */
-enum { STOCK, MOD };
+enum { STOCK, MOD, SET };
+
+/* A firmware setting run by our code: its getter/setter (the same functions the stock handler
+ * 0x1B169 uses, so the config bytes and the camera see exactly the same thing), its option
+ * strings (first id, count), an optional hardware call made with the value (exposure, sharpness,
+ * light frequency) and whether moving in the list previews it live (MODE puts it back).
+ * After a change: 0x119F9, as the stock handler does. English labels can be replaced. */
+typedef struct {
+    uint32_t get, set, fx;
+    uint16_t first;
+    uint8_t n, preview;
+    const char *const *en;       /* optional English labels (n entries) */
+} setting_t;
+
 typedef struct {
     uint8_t kind;
     uint16_t id;                 /* STOCK: string id (label, value, options from the firmware) */
@@ -41,12 +54,14 @@ typedef struct {
     uint8_t slot, n;             /* MOD: setting slot and its values */
     const char *const *vals;
     void (*act)(int);            /* MOD: an action, run with the chosen value; the menu then closes */
+    const setting_t *st;         /* SET: the firmware setting */
 } item_t;
 typedef struct { uint32_t icon; uint16_t title_id; const char *title; const item_t *items; uint8_t n; } page_t;
 
-#define S(id_, icon_)        {STOCK, id_, icon_, 0, 0, 0, 0, 0}
-#define M(slot_, icon_, label_, vals_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, 0}
-#define MA(slot_, icon_, label_, vals_, act_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, act_}
+#define S(id_, icon_)        {STOCK, id_, icon_, 0, 0, 0, 0, 0, 0}
+#define F(id_, icon_, st_)   {SET, id_, icon_, 0, 0, 0, 0, 0, &st_}
+#define M(slot_, icon_, label_, vals_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, 0, 0}
+#define MA(slot_, icon_, label_, vals_, act_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, act_, 0}
 #define PAGE(icon_, tid_, title_, arr_) {icon_, tid_, title_, arr_, sizeof(arr_) / sizeof(arr_[0])}
 
 static const char *const v_cross[] = {"Small", "Off", "Large", "Full"};
@@ -56,9 +71,31 @@ static const char *const v_onoff[] = {"On", "Off"};
 static const char *const v_scale[] = {"Bar", "Off", "Measure"};
 static const char *const v_calref[] = {"1 mm", "2 mm", "5 mm", "10 mm"};
 
-static const item_t video[] = { S(5, 0x155d2c), S(6, 0x154d2c), S(7, 0x153d2c) };
-static const item_t photo[] = { S(56, 0x155d2c), S(57, 0x151d2c), S(58, 0x15152c), S(59, 0x150d2c),
-                                S(60, 0x14fd2c), S(61, 0x154d2c), S(62, 0x153d2c) };
+/* the firmware settings (string id of the item -> its functions, from 0x1B169) */
+static const char *const en_photo_res[] = {
+    "16M (upscaled)", "12M (upscaled)", "10M (upscaled)", "8M (upscaled)", "5M (upscaled)",
+    "3M (upscaled)", "1920x1080 (sensor)", "1280x960", "640x480" };
+static const setting_t st_video_res  = {0x11b11, 0x11aed, 0,       9,   2,  0, 0};
+static const setting_t st_exposure_v = {0x11a69, 0x11a51, 0x368f1, 20,  13, 1, 0};
+static const setting_t st_stamp_v    = {0x12521, 0x12509, 0,       33,  2,  0, 0};
+static const setting_t st_photo_res  = {0x11e95, 0x11e69, 0,       66,  9,  0, en_photo_res};
+static const setting_t st_burst      = {0x11fd1, 0x11fb9, 0,       33,  2,  0, 0};
+static const setting_t st_quality    = {0x11ecd, 0x11ea1, 0,       75,  3,  0, 0};
+static const setting_t st_sharpness  = {0x11f85, 0x11f6d, 0x49bcd, 78,  3,  1, 0};
+static const setting_t st_iso        = {0x11f15, 0x11efd, 0,       86,  3,  1, 0};
+static const setting_t st_exposure_p = {0x11a91, 0x11a75, 0x368f1, 20,  13, 1, 0};
+static const setting_t st_stamp_p    = {0x12549, 0x1252d, 0,       90,  3,  0, 0};
+static const setting_t st_auto_off   = {0x12331, 0x12319, 0,       119, 4,  0, 0};
+static const setting_t st_saver      = {0x12359, 0x1233d, 0,       119, 4,  0, 0};
+static const setting_t st_light_freq = {0x12419, 0x123fd, 0x3d451, 129, 2,  0, 0};
+static const setting_t st_line       = {0x123cd, 0x123b1, 0,       33,  2,  0, 0};
+
+static const item_t video[] = { F(5, 0x155d2c, st_video_res), F(6, 0x154d2c, st_exposure_v),
+                                F(7, 0x153d2c, st_stamp_v) };
+static const item_t photo[] = { F(56, 0x155d2c, st_photo_res), F(57, 0x151d2c, st_burst),
+                                F(58, 0x15152c, st_quality), F(59, 0x150d2c, st_sharpness),
+                                F(60, 0x14fd2c, st_iso), F(61, 0x154d2c, st_exposure_p),
+                                F(62, 0x153d2c, st_stamp_p) };
 static const item_t playback[] = { S(93, 0x14e52c), S(94, 0x14dd2c) };
 static const item_t tools[] = {
     M(CFG_CROSS,   0x544C0000, "Crosshair",       v_cross),
@@ -69,9 +106,9 @@ static const item_t tools[] = {
     M(CFG_SCALE,   0x544C0005, "Scale",           v_scale),
     MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
 };
-static const item_t setup[] = { S(107, 0x14d52c), S(108, 0x14cd2c), S(109, 0x14c52c), S(110, 0x14ad2c),
-                                S(111, 0x149d2c), S(112, 0x14ed2c), S(113, 0x14952c), S(114, 0x148d2c),
-                                S(115, 0x14852c) };
+static const item_t setup[] = { S(107, 0x14d52c), F(108, 0x14cd2c, st_auto_off), F(109, 0x14c52c, st_saver),
+                                S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x14ed2c, st_line),
+                                S(113, 0x14952c), S(114, 0x148d2c), S(115, 0x14852c) };
 
 static const page_t p_video    = PAGE(0x157d2c, 1, 0, video);
 static const page_t p_photo    = PAGE(0x15752c, 2, 0, photo);
@@ -107,11 +144,32 @@ static void begin(uint32_t from)
 
 static int on(void) { return active && APP_STATE == 0x103; }
 
+/* ------------------------------------------------------------------ firmware settings */
+#define fw_settings_changed ((void (*)(void))0x119f9)
+static int st_get(const setting_t *t) { int v = ((int (*)(void))t->get)() & 0xff; return v < t->n ? v : 0; }
+static void st_put(const setting_t *t, int v)
+{
+    ((void (*)(uint32_t))t->set)((uint32_t)v);
+    if (t->fx) ((void (*)(uint32_t))t->fx)((uint32_t)v);
+}
+static int english(void) { return skin_lang() == 0; }
+/* label of value v: ours (English) or the firmware's string (malloc'd: *own = 1, fw_free it) */
+static const char *st_label(const setting_t *t, int v, int *own)
+{
+    *own = 0;
+    if (t->en && english()) return t->en[v];
+    *own = 1;
+    return (const char *)skin_str((uint16_t)(t->first + v));
+}
+static int sub_orig;                   /* value when the list opened (restored on MODE if previewed) */
+
 /* ------------------------------------------------------------------ drawing */
 static void draw_p(int pageno)
 {
     const page_t *p = tabs[tab];
     skin_row_t rows[12];
+    const char *own_txt[24];            /* firmware strings to free after drawing */
+    int nown = 0;
     int n = p->n > 12 ? 12 : p->n;
     for (int i = 0; i < n; i++) {
         const item_t *it = &p->items[i];
@@ -122,14 +180,28 @@ static void draw_p(int pageno)
         if (it->kind == MOD) {
             uint8_t v = cfg_get(it->slot);
             rows[i].value = it->vals[v < it->n ? v : 0];
+        } else if (it->kind == SET && english()) {   /* other languages: the stock row (label + value) */
+            int o;
+            const char *lab = (const char *)skin_str(it->id);
+            const char *val = st_label(it->st, st_get(it->st), &o);
+            if (lab) own_txt[nown++] = lab;
+            if (o && val) own_txt[nown++] = val;
+            if (lab) { rows[i].label = lab; rows[i].value = val; }
         }
     }
     skin_page_t sp = { ntabs, tab, {0}, p->title_id, p->title, rows, n, ENTERING ? -1 : row, pageno };
     for (int t = 0; t < ntabs; t++) sp.tab_icon[t] = tabs[t]->icon;
     skin_page(CANVAS, &sp);
+    for (int i = 0; i < nown; i++) fw_free((void *)own_txt[i]);
     if (own_sub) {
         const item_t *it = &p->items[row];
-        skin_options(CANVAS, it->vals, it->n, sub_sel);
+        if (it->kind == SET) {
+            const char *opt[16];
+            int o[16], m = it->st->n > 16 ? 16 : it->st->n;
+            for (int i = 0; i < m; i++) { opt[i] = st_label(it->st, i, &o[i]); if (!opt[i]) opt[i] = "?", o[i] = 0; }
+            skin_options(CANVAS, opt, m, sub_sel);
+            for (int i = 0; i < m; i++) if (o[i]) fw_free((void *)opt[i]);
+        } else skin_options(CANVAS, it->vals, it->n, sub_sel);
     }
 }
 static void draw(void) { draw_p(!own_sub); }
@@ -175,6 +247,14 @@ void hk_menu_ok(uint8_t *a0, uint8_t *a1, uint32_t a2, uint32_t a3)
 {
     if (!on()) { fw_ok(a0, a1, a2, a3); return; }
     const page_t *p = tabs[tab];
+    if (own_sub && p->items[row].kind == SET) {         /* firmware setting: apply */
+        const setting_t *t = p->items[row].st;
+        st_put(t, sub_sel);
+        fw_settings_changed();
+        own_sub = 0;
+        draw(); fw_present();
+        return;
+    }
     if (own_sub) {                                     /* our option card: apply */
         const item_t *it = &p->items[row];
         cfg_set(it->slot, (uint8_t)sub_sel);
@@ -196,6 +276,12 @@ void hk_menu_ok(uint8_t *a0, uint8_t *a1, uint32_t a2, uint32_t a3)
         draw(); fw_present();
         return;
     }
+    if (it->kind == SET) {
+        sub_sel = sub_orig = st_get(it->st);
+        own_sub = 1;
+        draw(); fw_present();
+        return;
+    }
     BASE = (uint8_t)it->id;                            /* stock item: base + row (0) = its id */
     *a0 = 0;
     fw_ok(a0, a1, a2, a3);
@@ -206,8 +292,10 @@ void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t
     if (!on()) return fw_move(a0, a1, msg, a3, a4);
     int step = msg == MSG_NEXT ? 1 : -1;
     if (own_sub) {
-        int n = tabs[tab]->items[row].n;
+        const item_t *it = &tabs[tab]->items[row];
+        int n = it->kind == SET ? it->st->n : it->n;
         sub_sel = (sub_sel + step + n) % n;
+        if (it->kind == SET && it->st->preview) st_put(it->st, sub_sel);   /* live: exposure... */
         draw(); fw_present();
         return 0;
     }
@@ -222,7 +310,11 @@ void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t
 int hk_menu_mode(uint8_t *a0, uint8_t *a1, uint32_t *a2, uint32_t *a3)
 {
     if (!on()) return fw_mode(a0, a1, a2, a3);
-    if (own_sub) { own_sub = 0; draw(); fw_present(); return 0; }
+    if (own_sub) {
+        const item_t *it = &tabs[tab]->items[row];
+        if (it->kind == SET && it->st->preview && sub_sel != sub_orig) st_put(it->st, sub_orig);
+        own_sub = 0; draw(); fw_present(); return 0;
+    }
     if (!page_level(a1)) return fw_mode(a0, a1, a2, a3);   /* close a stock option list / editor */
     if (!leaving && tab + 1 < ntabs) {
         tab++;

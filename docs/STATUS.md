@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v31)
+## Ours today (v32)
 
 | Area | State |
 |---|---|
@@ -30,6 +30,8 @@ nothing to add.
 | Power-off screen | ours (dimmed artwork + "Powering off"), was a stretched JPEG |
 | Scale | Tools > Scale: bar (round length, bottom centre), or Measure (calipers, UP/DOWN, distance in mm); Tools > Calibrate scale with a ruler (1/2/5/10 mm). Display only |
 | PC Camera name | "USB Microscope" by "Annlov" (was "GENERAL - UVC ") |
+| Settings logic | our engine runs the firmware settings itself (`mod/src/menu.c`, table `setting_t`): video resolution, exposure (live preview, MODE restores), date stamps, photo size (honest labels: "16M (upscaled)"... "1920x1080 (sensor)"), burst, quality, sharpness, ISO, auto off, screen saver, light frequency (applied to the sensor), line assist. Same getters/setters as stock. Still stock: date/time editor, language, format, default, version, playback delete/protect |
+| Screen saver / auto off | held while recording or playing a video, on HDMI, with a frozen picture or during calibration (`hk_idle`, 0x109DC) |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |
 | Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; opened with MODE like the rest of the menu; saved with the firmware's config at power off |
@@ -38,6 +40,11 @@ nothing to add.
 Everything above is checked on the PC on every build: `mod/audit.py` (109 screens against the layout rules), `mod/verify.py` (16 menu screens, real
 firmware code), `mod/test_system.py` (display path, keys, settings, status icons), `mod/test_menu.py` (our menu, key by key),
 `mod/perf.py` (cost per frame: ~0.6 M instructions).
+
+## Code space
+
+The cave (0xB4B50-0xBA4A0, 22.9 KB) is nearly full: ~0.3 KB left in v32. Next: a second cave
+(dead dashcam code) or moving more static data to the heap.
 
 ## Video outputs (analysed for v31)
 

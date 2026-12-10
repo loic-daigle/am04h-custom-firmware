@@ -8,7 +8,7 @@ _Static_assert(sizeof(pent_t) == 24, "pent_t");
 
 static uint8_t *pack;
 static uint32_t pack_n;
-static void *cache[128];
+static void **cache;               /* pack_n entries, allocated with the pack (keeps the cave free) */
 static int pack_state;             /* 0 = not tried, 1 = ok, -1 = unavailable */
 static volatile uint32_t busy;
 
@@ -29,6 +29,10 @@ static int pack_load(void)
     uint32_t total = (hdr[2] + 255) & ~255u;
     uint8_t *p = fw_malloc(total);
     if (!p) return 0;
+    void **c = fw_malloc(hdr[1] * sizeof(void *));
+    if (!c) { fw_free(p); return 0; }
+    for (uint32_t i = 0; i < hdr[1]; i++) c[i] = 0;
+    cache = c;
     for (uint32_t o = 0; o < total; o += 256)
         fw_flash_read(PACK_FLASH + o, p + o);
     pack = p;

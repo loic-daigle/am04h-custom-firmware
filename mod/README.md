@@ -55,6 +55,11 @@ button press, and keep our own settings.
 
 ## Editing the menu
 
+Firmware settings are rows `F(string id, icon, setting)`; each `setting_t` gives the firmware's
+getter/setter, its option strings, an optional hardware call and live preview, and optional
+English labels. Stock-only items (`S(...)`) still run the firmware's own handler.
+
+
 `src/menu.c` holds the whole menu as a table. Each visit shows the page of the mode it was opened
 from (Video / Photo / Playback), then **Tools**, then **Setup**; MODE steps through them and leaves
 after the last one (hold MODE also leaves).

@@ -43,7 +43,7 @@ void hk_osd(uint16_t *fb)
     if (mode == 2) return;
     for (int i = 0; i < N_SLOTS; i++) {
         if (!(OSD_BITS[i >> 5] & (1u << (i & 31)))) continue;
-        if (i == 10 && (OSD_BLINK & 1)) continue;
+        if (i == 10) continue;                  /* record dot: shown in the timer pill instead */
         const fw_desc_t *d = &OSD_DESC[i];
         const uint16_t *img = OSD_IMG[i];
         if (!d->h || !d->w || !img) continue;
@@ -55,4 +55,88 @@ void hk_osd(uint16_t *fb)
         }
         stock_slot(fb, d, img);
     }
+}
+
+/* ------------------------------------------------------------------ timer and date stamp
+ * Stock: 0x73D4(fb, u8 t[3] = h,m,s, x, y, red) draws the recording timer with 8-px bitmap digits
+ * (called at 0x82C2, top centre); 0x7E38(fb) draws the date/time stamp per mode
+ * [0x169D48+0x11C] (1 date + time bottom left, 2 time, 3 two lines on the right) from the RTC
+ * (0x450A0 fills {sec, min, hour, mday, mon, year} as int32) in the date format of setting
+ * 0x193B6C+0x35 (0 Y/M/D, 1 D/M/Y, 2 M/D/Y). We draw both with the UI font on a dark pill. */
+#define fw_timer   ((void (*)(uint16_t *, const uint8_t *, int, int, int))0x73d5)
+#define fw_stamp   ((void (*)(uint16_t *))0x7e39)
+#define fw_rtc_get ((void (*)(int32_t *tm))0x450a1)
+#define STAMP_MODE (*(const volatile uint32_t *)(0x169d48 + 0x11c))
+#define DATE_FMT   (*(const volatile uint8_t *)(0x193b6c + 0x35))
+#define C_REC      RGB(255, 92, 108)
+
+static char *two(char *p, int v)
+{
+    *p++ = (char)('0' + v / 10 % 10);
+    *p++ = (char)('0' + v % 10);
+    *p = 0;
+    return p;
+}
+
+/* digits on a fixed pitch (the width of '0') so a running timer does not jitter */
+static int text_tab(uint16_t *fb, const char *s, int x, int base, uint16_t c, int draw)
+{
+    char one[2] = {0, 0};
+    one[0] = '0';
+    int pitch = g_text_width(one);
+    for (; *s; s++) {
+        one[0] = *s;
+        int w = (*s >= '0' && *s <= '9') ? pitch : g_text_width(one);
+        if (draw) g_text(fb, one, x + (w - g_text_width(one)) / 2, base, c, 16);
+        x += w;
+    }
+    return x;
+}
+
+static void pill_text(uint16_t *fb, const char *s, int x, int y, int dot)
+{
+    int asc = font_ascent(), h = asc * 2;
+    int w = text_tab(fb, s, 0, 0, 0, 0) + (dot ? asc : 0);
+    g_rrect(fb, x, y, w + asc * 2, h, h / 2, C_BG, 11);
+    int tx = x + asc;
+    if (dot) {                                    /* 1 = red dot, 2 = its blink-off phase (space kept) */
+        if (dot == 1) g_circle16(fb, (tx + asc / 3) * 16 + 8, (y + h / 2) * 16 + 8, asc * 16 * 3 / 10, 0, C_REC, 16);
+        tx += asc;
+    }
+    text_tab(fb, s, tx, y + h / 2 + asc * 36 / 100, C_TEXT, 1);
+}
+
+void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
+{
+    int mode = cfg_get(CFG_OSD);
+    if (mode == 1 || !font_ok()) { fw_timer(fb, t, x, y, red); return; }
+    if (mode == 2) return;
+    char s[12], *p = s;
+    p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
+    int asc = font_ascent();
+    int w = text_tab(fb, s, 0, 0, 0, 0) + asc * 3;
+    pill_text(fb, s, (FB_W - w) / 2, y * 3 / 2, red && !(OSD_BLINK & 1) ? 1 : 2);
+}
+
+void hk_stamp(uint16_t *fb)
+{
+    int mode = cfg_get(CFG_OSD), m = STAMP_MODE;
+    if (mode == 1 || (m != 1 && m != 2) || !font_ok()) { fw_stamp(fb); return; }
+    if (mode == 2) return;
+    int32_t tm[8];
+    fw_rtc_get(tm);
+    int year = tm[5], mon = tm[4], day = tm[3];
+    char s[32], *p = s;
+    if (m == 1) {
+        int a = year, b = mon, c = day;                 /* 0: Y/M/D */
+        if (DATE_FMT == 1) a = day, b = mon, c = year;  /* D/M/Y */
+        if (DATE_FMT == 2) a = mon, b = day, c = year;  /* M/D/Y */
+        p = a > 99 ? fmt_u(p, (uint32_t)a) : two(p, a); *p++ = '/';
+        p = b > 99 ? fmt_u(p, (uint32_t)b) : two(p, b); *p++ = '/';
+        p = c > 99 ? fmt_u(p, (uint32_t)c) : two(p, c);
+        p = fmt_s(p, "  ");
+    }
+    p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]); *p++ = ':'; p = two(p, tm[0]);
+    int asc = font_ascent();
+    pill_text(fb, s, 16, FB_H - 16 - asc * 2, 0);
 }

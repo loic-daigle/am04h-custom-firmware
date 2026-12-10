@@ -35,7 +35,8 @@ def main():
         shots.append((name, p))
 
     live("Live view", lambda lv: lv.icons(4, 5, 16))
-    live("Live recording", lambda lv: lv.icons(4, 6, 10, 16))
+    live("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1)))
+    live("Stock status icons", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1), lv.cfg(CFG_OSD, 1)))
     live("Crosshair large + thirds", lambda lv: (lv.icons(4, 5, 16), lv.cfg(CFG_CROSS, 2), lv.cfg(CFG_GRID, 1)))
     live("Fine grid", lambda lv: (lv.icons(2, 5, 17), lv.cfg(CFG_CROSS, 3), lv.cfg(CFG_GRID, 2)))
     live("Mod menu", lambda lv: (lv.icons(4, 5, 16), lv.key(4, 40)))

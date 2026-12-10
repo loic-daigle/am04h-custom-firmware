@@ -77,6 +77,16 @@ class Live:
         self.u.mem_write(0x169d48 + 0x18, struct.pack('<3I', *bits))
         self.u.mem_write(0x169d48 + 0x82, b"\xff" if slots else b"\x00")
 
+    def recording(self, h, m, sec):
+        """Show the recording timer (h:m:s) like during a recording."""
+        self.u.mem_write(0x169d48 + 0x118, struct.pack("<I", 1))
+        self.u.mem_write(0x169d48 + 0xc, bytes([h, m, sec, 0]))
+
+    def stamp(self, mode=1, fmt=0):
+        """Date stamp mode (1 date + time, 2 time) and date format (0 Y/M/D, 1 D/M/Y, 2 M/D/Y)."""
+        self.u.mem_write(0x169d48 + 0x11c, struct.pack('<I', mode))
+        self.u.mem_write(0x193b6c + 0x35, bytes([fmt]))
+
     def key(self, i, dur=3):
         """Press key i (dur < 40) or hold it (dur = 40), through the wrapped firmware handler."""
         n = len(self.sent)

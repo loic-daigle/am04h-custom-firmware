@@ -9,6 +9,8 @@ SYSTEM = [
     (0xfb72, 0xfa50, "hk_keymode"),    # key table set up (boot)
     (0x109ce, 0xfa50, "hk_keymode"),   # key table switched (mode change)
     (0x82e4, 0x5d9c, "hk_osd"),        # 0x81BC: live-view status icons
+    (0x82c2, 0x73d4, "hk_timer"),      # 0x81BC: recording timer
+    (0x82d6, 0x7e38, "hk_stamp"),      # 0x81BC: date / time stamp
 ]
 
 def sites():

@@ -329,6 +329,72 @@ def ok_pill(playing):
     return ic.finish()
 
 
+def loop_rec():
+    # Lucide "repeat": two arrows round a loop (loop / cyclic recording)
+    ic = Icon()
+    ic.line([(6, 15), (6, 12), (8, 10), (24, 10)], WHITE, 2)
+    ic.line([(20, 6), (24, 10), (20, 14)], WHITE, 2)
+    ic.line([(26, 17), (26, 20), (24, 22), (8, 22)], WHITE, 2)
+    ic.line([(12, 26), (8, 22), (12, 18)], WHITE, 2)
+    return ic.render()
+
+
+def night():
+    # crescent moon (filled) + a small star
+    from PIL import Image as _I, ImageDraw as _D
+    ic = Icon()
+    ic.render_ops()
+    def disc(d, cx, cy, r, v):
+        d.ellipse([ic.s(cx - r), ic.s(cy - r), ic.s(cx + r), ic.s(cy + r)], fill=v)
+    for layer, grow, val in ((ic.da, 1.2, 255), (None, 0, None)):
+        m = _I.new("L", ic.alpha.size, 0); dm = _D.Draw(m)
+        disc(dm, 15, 17, 10 + grow, 255)
+        disc(dm, 20.5, 12, 8 - grow, 0)
+        if layer is ic.da:
+            ic.alpha.paste(255, mask=m)
+        else:
+            ic.col.paste(WHITE, mask=m)
+    ic.line([(25.5, 4), (25.5, 9)], AMBER, 1.6)
+    ic.line([(23, 6.5), (28, 6.5)], AMBER, 1.6)
+    ic.render_ops()
+    return ic.finish()
+
+
+def stabilizer():
+    # Lucide "hand" with two shake marks (anti-shake)
+    ic = Icon()
+    ic.line([(10, 17), (10, 9), (11.5, 7.5), (13, 9), (13, 15)], WHITE, 2)
+    ic.line([(13, 15), (13, 6), (14.5, 4.5), (16, 6), (16, 15)], WHITE, 2)
+    ic.line([(16, 15), (16, 7), (17.5, 5.5), (19, 7), (19, 16)], WHITE, 2)
+    ic.line([(19, 16), (19, 11), (20.5, 9.5), (22, 11), (22, 20), (20, 25), (13, 27), (9, 23), (6, 18), (7, 16), (9, 16), (10, 17)], WHITE, 2)
+    ic.line([(26, 12), (28, 16), (26, 20)], AMBER, 1.6)
+    ic.line([(4, 9), (3, 12)], AMBER, 1.6)
+    return ic.render()
+
+
+def burst():
+    # three stacked frames (burst / continuous shooting)
+    ic = Icon()
+    ic.rrect((11, 5, 28, 18), 2.5, WHITE, 2)
+    ic.line([(8, 21), (8, 9)], WHITE, 2)
+    ic.line([(8, 21), (24, 21)], WHITE, 2)
+    ic.line([(4, 25), (4, 13)], WHITE, 2)
+    ic.line([(4, 25), (20, 25)], WHITE, 2)
+    return ic.render()
+
+
+def parking():
+    # car + a "P" badge (parking guard)
+    ic = Icon()
+    ic.rrect((3, 15, 25, 23), 3, WHITE, 2)
+    ic.poly([(7, 15), (9.5, 9.5), (18.5, 9.5), (21, 15)], WHITE, 2)
+    ic.circle((8.5, 24), 2.2, WHITE, 0, fill=WHITE)
+    ic.circle((19.5, 24), 2.2, WHITE, 0, fill=WHITE)
+    col, a = ic.render_ops()
+    _text(ic, (26.5, 8), "P", 11, AMBER)
+    return ic.finish()
+
+
 def build_icons():
     return {
         "charging": charging(),

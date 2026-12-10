@@ -75,6 +75,7 @@ void hk_osd(uint16_t *fb)
 #define fw_timer   ((void (*)(uint16_t *, const uint8_t *, int, int, int))0x73d5)
 #define fw_stamp   ((void (*)(uint16_t *))0x7e39)
 #define fw_rtc_get ((void (*)(int32_t *tm))0x450a1)
+#define fw_file_time ((void (*)(int32_t *tm))0x15c81)   /* playback: date of the shown file, same layout */
 #define STAMP_MODE (*(const volatile uint32_t *)(0x169d48 + 0x11c))
 #define DATE_FMT   (*(const volatile uint8_t *)(0x193b6c + 0x35))
 #define C_REC      RGB(255, 92, 108)
@@ -115,13 +116,13 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
 void hk_stamp(uint16_t *fb)
 {
     int mode = cfg_get(CFG_OSD), m = STAMP_MODE;
-    if (mode == 1 || (m != 1 && m != 2) || !font_ok()) { fw_stamp(fb); return; }
+    if (mode == 1 || m < 1 || m > 3 || !font_ok()) { fw_stamp(fb); return; }
     if (mode == 2) return;
     int32_t tm[8];
-    fw_rtc_get(tm);
+    if (m == 3) fw_file_time(tm); else fw_rtc_get(tm);
     int year = tm[5], mon = tm[4], day = tm[3];
     char s[32], *p = s;
-    if (m == 1) {
+    if (m != 2) {
         int a = year, b = mon, c = day;                 /* 0: Y/M/D */
         if (DATE_FMT == 1) a = day, b = mon, c = year;  /* D/M/Y */
         if (DATE_FMT == 2) a = mon, b = day, c = year;  /* M/D/Y */
@@ -130,8 +131,14 @@ void hk_stamp(uint16_t *fb)
         p = c > 99 ? fmt_u(p, (uint32_t)c) : two(p, c);
         p = fmt_s(p, "  ");
     }
-    p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]); *p++ = ':'; p = two(p, tm[0]);
+    p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]);
+    if (m != 3) { *p++ = ':'; p = two(p, tm[0]); }
     int asc = font_ascent();
+    if (m == 3) {                     /* playback: the file's date, right side above the battery */
+        int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * 2;
+        pill_text(fb, s, FB_W - 16 - w, 522 - asc * 2, 0);
+        return;
+    }
     pill_text(fb, s, 16, FB_H - 16 - asc * 2, 0);
 }
 

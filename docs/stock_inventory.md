@@ -1,6 +1,6 @@
-# What the stock code still draws (v25)
+# What the stock code still draws
 
-Analysis only: nothing here is integrated yet. Addresses are RAM (code) addresses.
+Written for v25. In v26, items 1-5 of "Still stock and reachable" are ours (hooks: 0x1615E, stamp mode 3, 0x18FD0, 5 new OSD icons, 0x12AE6..0x13020 + 0x12C9A/0x12CBA); item 8 (HDMI) remains. Addresses are RAM (code) addresses.
 
 ## How frames reach the screen
 

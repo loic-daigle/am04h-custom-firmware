@@ -73,7 +73,7 @@ class Recorder:
             if name in syms:
                 self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, n: self.on_fallback(n), user_data=name,
                                 begin=syms[name] & ~1, end=syms[name] & ~1)
-        for a, what in ((0x6038, "stock message box"), (0x5F58, "stock message box"), (0x6674, "stock blue panel")):
+        for a, what in ((0x6038, "stock message box"), (0x5F58, "stock message box"), (0x6674, "stock blue panel"), (0x7874, "stock playback date")):
             self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, w: self.items.append(
                 {"k": "fallback", "what": w, "box": (0, 0, 0, 0), "fb": None}), user_data=what, begin=a, end=a)
         for name, fn in hooks.items():
@@ -226,6 +226,10 @@ def scenarios():
                         ("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1))),
                         ("Live grid + large crosshair", lambda lv: (lv.icons(4, 5, 16), lv.cfg(0, 2), lv.cfg(1, 1))),
                         ("Live freeze", "freeze")] + \
+                       [("Playback file date", lambda lv: (lv.state(0x102), lv.icons(4, 7, 42),
+                          lv.u.mem_write(0x16a5e0, __import__("struct").pack("<6I", 52, 37, 14, 10, 12, 2026)),
+                          lv.u.mem_write(0x169d48 + 0x11c, __import__("struct").pack("<I", 3)))),
+                        ("Live, all status icons", lambda lv: lv.icons(4, 5, 16, 9, 13, 49, 50, 77))] + \
                        [(f"Message {sid}", lambda lv, sid=sid: (lv.icons(4, 6, 16), lv.cfg(0, 1), lv.message(sid)))
                         for sid in (136, 142, 153)] + \
                        [(f"Mod menu row {k}", lambda lv, k=k: (lv.icons(4, 5, 16), lv.key(5, 40), [lv.key(4, 3) for _ in range(k)]))

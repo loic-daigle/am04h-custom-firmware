@@ -17,6 +17,16 @@ SYSTEM = [
     (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string
     (0x130e6, 0x154e0, "hk_dyn_text"),   # message box text (0x13064)
     (0x131e0, 0x154e0, "hk_dyn_text"),   # message box text (0x13130, connect to PC)
+    (0x1615e, 0x15564, "hk_pb_name"),     # playback: file name over the picture
+    (0x12ae6, 0x15564, "hk_upg_text"),    # firmware update screen: texts
+    (0x12b00, 0x15564, "hk_upg_text"),
+    (0x12b16, 0x15564, "hk_upg_text"),
+    (0x12f54, 0x15564, "hk_upg_text"),
+    (0x12f6c, 0x15564, "hk_upg_text"),
+    (0x12f82, 0x15564, "hk_upg_text"),
+    (0x13020, 0x15564, "hk_upg_text"),
+    (0x12c9a, 0x15134, "hk_upg_tens"),    # firmware update: progress digits
+    (0x12cba, 0x15134, "hk_upg_units"),
     (0x8232, 0x60f4, "hk_flags"),        # 0x60F4 wrapper (drops the stock blue panel)
     (0x65e2, 0x6038, "hk_msgbox"),       # 0x60F4 mode 3: the message box, centred
     (0x66c2, 0x5f58, "hk_msgbox2"),      # same, other branch ([0x169D48]==1)        # 0x81BC: live-view status icons
@@ -28,6 +38,7 @@ OVERRIDE = {
     0x199fe: "hk_row_text",                     # row labels of the main pages: label + current value
     0x1a390: "hk_sub_text",                     # sub-menu options: centred on their slot
     0x195f8: "hk_usb_text",                     # USB page rows: our icons + centred labels
+    0x18fd0: "hk_usbmode",                      # USB mode screen (after picking a mode): our card
     # date / time editor: our layout of the lines, the selected field, its chip and arrows
     0x1ab18: "hk_dt_text", 0x1ab30: "hk_dt_text", 0x1ab4e: "hk_dt_text", 0x1ab6e: "hk_dt_text",
     0x1ac42: "hk_dt_sel", 0x1ad84: "hk_dt_sel",
@@ -44,7 +55,7 @@ KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
            "features/features.c", "features/crosshair.c", "features/modmenu.c",
-           "features/freeze.c"]
+           "features/freeze.c", "screens.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

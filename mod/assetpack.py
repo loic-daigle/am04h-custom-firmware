@@ -125,6 +125,8 @@ def osd_entries():
         0x15852C: O.key_protect, 0x12962C: O.speaker,
         0x12862C: lambda: O.volume_bar(False), 0x128E2C: lambda: O.volume_bar(True),
         0x12B62C: lambda: O.ok_pill(True), 0x12A62C: lambda: O.ok_pill(False),
+        0x14452C: O.loop_rec, 0x14252C: O.night, 0x14F52C: O.stabilizer, 0x151D2C: O.burst,
+        0x1275AC: O.parking,
     }
     out = []
     for key, fn in designs.items():

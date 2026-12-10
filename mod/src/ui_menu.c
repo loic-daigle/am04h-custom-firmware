@@ -520,3 +520,36 @@ int hk_measure(fw_text_t *td, uint16_t *wh)
     wh[1] = 21;
     return 0;
 }
+
+/* ------------------------------------------------------------------ USB mode screen
+ * After picking Mass Storage / PC Camera, 0x18F25 fills the whole frame with 0x1F1F (blue), then
+ * draws the mode name centred (text at 0x18FD0, ids 138/139) and posts it as a plain frame
+ * (type 4: no OSD). We repaint the frame and draw a card: icon, mode name, hint. */
+int hk_usbmode(uint16_t *canvas, fw_text_t *td, uint32_t mode)
+{
+    if (td->lang != 0 || !font_ok() || td->id < 138 || td->id > 140) return fw_text(canvas, td, mode);
+    uint8_t *s = str_load(td->lang, td->id);
+    if (!s) return fw_text(canvas, td, mode);
+    cv = canvas;
+    fill(0, 0, FB_W, FB_H, C_BG);
+    int asc = font_ascent();
+    const char *hint = td->id == 139 ? "Video is sent to the computer" : "Files are open on the computer";
+    int tw = text_width(s), hw = g_text_width(hint);
+    const uint8_t *data;
+    const pent_t *e = asset_t(USB_ICON(td->id), T_ICON2, &data);
+    int t = e ? e->h + asc : asc;                          /* icon tile (or a gap) */
+    int w = (tw > hw ? tw : hw) + asc * 6, h = t + asc * 8;
+    if (w < 360) w = 360;
+    int x = (FB_W - w) / 2, y = (FB_H - h) / 2;
+    g_rrect_outline(cv, x, y, w, h, 24, 2, C_TRACK, C_CARD);
+    int ty = y + asc * 2;
+    if (e) {                                               /* round tile behind the glyph */
+        g_rrect(cv, (FB_W - t) / 2, ty, t, t, t / 2, C_TINT, 16);
+        g_icon2w(cv, e, data, (FB_W - e->w) / 2, ty + asc / 2, C_TABICO);
+    }
+    ty += t + asc * 2;
+    g_text(cv, (const char *)s, (FB_W - tw) / 2, ty, C_TEXT, 16);
+    g_text(cv, hint, (FB_W - hw) / 2, ty + asc * 2, C_DIM, 16);
+    fw_free(s);
+    return 0;
+}

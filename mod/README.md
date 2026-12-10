@@ -18,7 +18,7 @@ button press, and keep our own settings.
 | `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack); also draws our pages |
 | `src/defaults.c` | our defaults, written on top of the firmware's ("Default setting", first boot): one line per setting |
 | `VERSION` | firmware version shown on the boot screen |
-| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
+| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `scale.c` (scale bar, measuring, calibration), `usbname.c` (PC Camera name), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
 | `src/strings.c` | **text overrides**: change any stock UI text by its id (`docs/strings_en.txt`) |
 | `src/osd.c` | live-view status icons redrawn at full resolution (replaces `0x5D9C`) |
 | `hooks.py` | every hooked call site + the source list |

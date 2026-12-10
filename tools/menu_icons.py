@@ -321,6 +321,21 @@ def g_freeze(g):       # Lucide "snowflake"
                 g.line([(ex, ey), (ex - sgn * 3.5 * cb, ey - sgn * 3.5 * sb)])
 
 
+def g_scale(g):        # Lucide "ruler": ruler with ticks
+    g.rrect((4, 10, 28, 22), 2, 2)
+    for x, h in ((9, 4.5), (13, 3), (17, 4.5), (21, 3), (25, 4.5)):
+        g.line([(x, 10), (x, 10 + h)])
+
+
+def g_calibrate(g):    # calipers: two jaws on a beam, arrows between
+    g.line([(5, 8), (27, 8)])
+    g.line([(8, 8), (8, 25)])
+    g.line([(24, 8), (24, 25)])
+    g.line([(12, 17), (20, 17)])
+    g.line([(14.5, 14.5), (12, 17), (14.5, 19.5)])
+    g.line([(17.5, 14.5), (20, 17), (17.5, 19.5)])
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -329,7 +344,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

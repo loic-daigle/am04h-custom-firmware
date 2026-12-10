@@ -46,6 +46,23 @@ int hk_boot_post(uint32_t msg, void *buf)
     return ((int (*)(uint32_t, void *))0x8c89)(msg, buf);
 }
 
+/* Power off (0x14355) decodes POWER_OFF_LOGO.JPG into a frame and posts it for 1 s (0x8C88 at
+ * 0x14466; 0x2000000 on the screen, 0xB000000 on HDMI). Ours: the boot artwork, dimmed, and
+ * "Powering off". */
+int hk_off_post(uint32_t msg, void *buf)
+{
+    const uint8_t *d;
+    const pent_t *e;
+    if (buf && font_ok() && (e = asset_t(KEY_BOOT, T_ICONC, &d)) != 0) {
+        uint16_t *fb = (uint16_t *)buf;
+        g_fill(fb, 0, 0, FB_W, FB_H, C_BLACK, 16);
+        g_iconc(fb, e, d, (FB_W - e->w) / 2, e->extra, 7);
+        const char *v = "Powering off";
+        g_text(fb, v, (FB_W - g_text_width(v)) / 2, FB_H - 34, RGB(150, 154, 164), 16);
+    }
+    return ((int (*)(uint32_t, void *))0x8c89)(msg, buf);
+}
+
 /* ------------------------------------------------------------------ HDMI: playback "No File" / "No Card"
  * On HDMI, 0x167C5 paints a big blue panel into the frame (the LCD path clears it to black), shows
  * the message (ours: message card) and posts the frame (tail call at 0x168F8). We clear the frame

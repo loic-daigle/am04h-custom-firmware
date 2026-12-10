@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v30)
+## Ours today (v31)
 
 | Area | State |
 |---|---|
@@ -27,6 +27,9 @@ nothing to add.
 | Overlays | crosshair (4 styles), grid (thirds / fine), stock Line Assist as AA lines; also on HDMI |
 | Freeze | hold DOWN in live view: the picture freezes (icons/timer stay live), hold again to resume |
 | Boot screen | drawn by our code at the panel's native 1024×600 (was a stretched 640×480 JPEG), with the firmware version; JPEG if our assets are missing |
+| Power-off screen | ours (dimmed artwork + "Powering off"), was a stretched JPEG |
+| Scale | Tools > Scale: bar (round length, bottom centre), or Measure (calipers, UP/DOWN, distance in mm); Tools > Calibrate scale with a ruler (1/2/5/10 mm). Display only |
+| PC Camera name | "USB Microscope" by "Annlov" (was "GENERAL - UVC ") |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |
 | Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; opened with MODE like the rest of the menu; saved with the firmware's config at power off |
@@ -35,6 +38,16 @@ nothing to add.
 Everything above is checked on the PC on every build: `mod/audit.py` (109 screens against the layout rules), `mod/verify.py` (16 menu screens, real
 firmware code), `mod/test_system.py` (display path, keys, settings, status icons), `mod/test_menu.py` (our menu, key by key),
 `mod/perf.py` (cost per frame: ~0.6 M instructions).
+
+## Video outputs (analysed for v31)
+
+* HDMI: 1280×720 (the firmware's only HDMI mode). The screen's 1024×600 frame (camera picture
+  already scaled down from 1920×1080, plus our UI) is scaled up again by the display scaler
+  (0x71B5/0x7225, queue 0x169E44, frames 0x138000 B). Sharper HDMI would mean feeding 1280×720
+  frames to that path: bigger buffers and every screen at a second size. Not done.
+* PC Camera (UVC): one format, MJPEG 1280×720 at 30 fps (descriptor at RAM 0x15C894),
+  isochronous 1×1024 B per microframe. 1080p would need the webcam task's JPEG encoder and
+  buffers reworked (untested hardware path). The LCD shows the USB mode card meanwhile (0x18F25).
 
 ## Still drawn by stock code
 

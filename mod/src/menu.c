@@ -28,6 +28,8 @@
 #define CANVAS    (*(uint16_t *volatile *)0x16a670)
 #define APP_STATE (*(volatile uint16_t *)0x1941c0)
 #define MSG_NEXT  0x7002                               /* DOWN */
+#define MSG_MODE  0x7008
+#define fw_post   ((void (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))0x1d9)  /* queue, msg, data, len, 0 */
 
 /* ------------------------------------------------------------------ the table */
 enum { STOCK, MOD };
@@ -38,17 +40,21 @@ typedef struct {
     const char *label;           /* optional new name (STOCK) / the name (MOD) */
     uint8_t slot, n;             /* MOD: setting slot and its values */
     const char *const *vals;
+    void (*act)(int);            /* MOD: an action, run with the chosen value; the menu then closes */
 } item_t;
 typedef struct { uint32_t icon; uint16_t title_id; const char *title; const item_t *items; uint8_t n; } page_t;
 
-#define S(id_, icon_)        {STOCK, id_, icon_, 0, 0, 0, 0}
-#define M(slot_, icon_, label_, vals_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_}
+#define S(id_, icon_)        {STOCK, id_, icon_, 0, 0, 0, 0, 0}
+#define M(slot_, icon_, label_, vals_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, 0}
+#define MA(slot_, icon_, label_, vals_, act_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, act_}
 #define PAGE(icon_, tid_, title_, arr_) {icon_, tid_, title_, arr_, sizeof(arr_) / sizeof(arr_[0])}
 
 static const char *const v_cross[] = {"Small", "Off", "Large", "Full"};
 static const char *const v_grid[]  = {"Off", "Thirds", "Fine"};
 static const char *const v_osd[]   = {"Hi-res", "Stock", "Hidden"};
 static const char *const v_onoff[] = {"On", "Off"};
+static const char *const v_scale[] = {"Bar", "Off", "Measure"};
+static const char *const v_calref[] = {"1 mm", "2 mm", "5 mm", "10 mm"};
 
 static const item_t video[] = { S(5, 0x155d2c), S(6, 0x154d2c), S(7, 0x153d2c) };
 static const item_t photo[] = { S(56, 0x155d2c), S(57, 0x151d2c), S(58, 0x15152c), S(59, 0x150d2c),
@@ -60,6 +66,8 @@ static const item_t tools[] = {
     M(CFG_OSD,     0x544C0002, "Status icons",    v_osd),
     M(CFG_MENUVAL, 0x544C0003, "Values in menus", v_onoff),
     M(CFG_FREEZE,  0x544C0004, "Hold DOWN: freeze", v_onoff),
+    M(CFG_SCALE,   0x544C0005, "Scale",           v_scale),
+    MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
 };
 static const item_t setup[] = { S(107, 0x14d52c), S(108, 0x14cd2c), S(109, 0x14c52c), S(110, 0x14ad2c),
                                 S(111, 0x149d2c), S(112, 0x14ed2c), S(113, 0x14952c), S(114, 0x148d2c),
@@ -74,7 +82,7 @@ static const page_t p_setup    = PAGE(0x15652c, 4, 0, setup);
 /* the tabs of one visit: the page of the mode the menu was opened from, Tools, Setup */
 #define MAX_TABS 4
 static const page_t *tabs[MAX_TABS];
-static int ntabs, tab, row, active, own_sub, sub_sel;
+static int ntabs, tab, row, active, own_sub, sub_sel, leaving;
 static uint32_t entered_from;
 
 #ifndef MENU_TOOLS
@@ -93,6 +101,7 @@ static void begin(uint32_t from)
     tab = 0;
     row = 0;
     own_sub = 0;
+    leaving = 0;
     active = font_ok();          /* without our font: the stock menu, untouched */
 }
 
@@ -167,9 +176,15 @@ void hk_menu_ok(uint8_t *a0, uint8_t *a1, uint32_t a2, uint32_t a3)
     if (!on()) { fw_ok(a0, a1, a2, a3); return; }
     const page_t *p = tabs[tab];
     if (own_sub) {                                     /* our option card: apply */
-        cfg_set(p->items[row].slot, (uint8_t)sub_sel);
+        const item_t *it = &p->items[row];
+        cfg_set(it->slot, (uint8_t)sub_sel);
         own_sub = 0;
         draw(); fw_present();
+        if (it->act) {                                 /* an action: run it, then close the menu */
+            it->act(sub_sel);                          /* with one MODE press, handled as on the */
+            leaving = 1;                               /* last tab (one message, menu steady) */
+            fw_post(*(volatile uint32_t *)0x1941e8, MSG_MODE, 0, 0, 0);
+        }
         return;
     }
     if (!page_level(a1) || ENTERING) { fw_ok(a0, a1, a2, a3); return; }
@@ -209,7 +224,7 @@ int hk_menu_mode(uint8_t *a0, uint8_t *a1, uint32_t *a2, uint32_t *a3)
     if (!on()) return fw_mode(a0, a1, a2, a3);
     if (own_sub) { own_sub = 0; draw(); fw_present(); return 0; }
     if (!page_level(a1)) return fw_mode(a0, a1, a2, a3);   /* close a stock option list / editor */
-    if (tab + 1 < ntabs) {
+    if (!leaving && tab + 1 < ntabs) {
         tab++;
         row = 0;
         draw(); fw_present();

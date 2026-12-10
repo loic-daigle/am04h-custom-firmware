@@ -59,6 +59,19 @@ def main(path, ref=None):
     m.key("DOWN"); m.key("UP")
     check(m.state()[1] == 0xFF and not m.exited, "back on the page")
 
+    # Tools > Calibrate scale (row 6) > 5 mm: an action, then the menu closes with one MODE message
+    m = MenuSim(path, 0x100); m.path = path
+    from unicorn.arm_const import UC_ARM_REG_R1
+    msgs = []
+    m.s.stub(0x1d8, lambda uc: msgs.append(uc.reg_read(UC_ARM_REG_R1)) or 0)
+    m.key("DOWN"); m.key("MODE")
+    for _ in range(6): m.key("DOWN")
+    m.key("OK"); m.key("DOWN"); m.key("DOWN"); m.key("OK")
+    check(cfg(m, 7) == 2, f"Calibrate scale: 5 mm chosen (slot {cfg(m, 7)})")
+    check(msgs == [0x7008], f"one MODE message posted to close the menu ({[hex(x) for x in msgs]})")
+    m.key("MODE")                                  # that message, handled by the menu loop
+    check(m.exited and m.state()[2] == 0x100, "the menu closes from the Tools tab, back to video")
+
     # stock item through our page: Video > Date stamp (row 2) -> second option
     m = MenuSim(path, 0x100); m.path = path
     before = m.u.mem_read(0x193b6c, 0x60)

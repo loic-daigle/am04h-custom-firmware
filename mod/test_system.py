@@ -178,8 +178,59 @@ def main(path, out):
     c = cam_show(0x3333)
     check(c == 0x3333, f"unfrozen ({c:#x})")
 
-    # power off: once 0x14355 has started (its first call is hooked), no overlay on the logo
+    # scale: calibration from the menu action, then the bar, then measuring
     syms = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
+    u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100))
+    def pxl(b, x, y): return struct.unpack_from('<H', b, (y * W + x) * 2)[0]
+    def accent(v): return (v >> 11) < 16 and ((v >> 5) & 63) > 40 and (v & 31) > 25
+    s.call(syms["scale_calibrate"] | 1, 2)                       # 5 mm
+    cal1 = show()
+    check(accent(pxl(cal1, 412, 300)) and accent(pxl(cal1, 612, 300)), "calibration lines 200 px apart")
+    tick(2000); m = key(5, 3)
+    check(m == [], "UP moves the line, swallowed")
+    for _ in range(6): tick(100); key(5, 3)                      # pressed quickly: faster
+    tick(2000)
+    cal2 = show()
+    xs = [x for x in range(520, 1000) if accent(pxl(cal2, x, 300))]
+    gap = (xs[0] - 512) * 2 if xs else 0
+    check(gap > 260, f"fast presses accelerate (gap now ~{gap} px)")
+    m = key(3, 3)
+    check(m == [], "OK saves the calibration (swallowed)")
+    blk = bytes(u.mem_read(0x193b6c + 0x180 + 8, 10))
+    p16 = blk[8] | blk[9] << 8
+    check(abs(p16 * 5 / 16 - gap) <= 2, f"saved {p16 / 16:.1f} px/mm for {gap} px over 5 mm")
+    m = key(3, 3)
+    check(m != [], "after saving, OK is the firmware's again")
+    s.call(cfg_set, 6, 0)
+    bar = show()
+    check(pxl(bar, 512, 574) > 0xE000, "scale bar drawn at the bottom centre")
+    s.call(cfg_set, 6, 2)
+    meas1 = show(); tick(2000); key(4, 3); meas2 = show()
+    l1 = [x for x in range(600, 1000) if pxl(meas1, x, 300) > 0xE000]
+    l2 = [x for x in range(600, 1000) if pxl(meas2, x, 300) > 0xE000]
+    check(l1 and l2 and l2[0] < l1[0], f"measure: DOWN brings the calipers closer ({l1[:1]} -> {l2[:1]})")
+    m = key(4, 40)
+    check(m == [], "measure: hold DOWN still freezes")
+    tick(2000); key(4, 40); tick(2000)
+    s.call(syms["scale_calibrate"] | 1, 0)
+    show(); m = key(2, 3)
+    check(m == [], "MODE cancels a calibration (swallowed, menu not opened)")
+    cancelled = show()
+    check(not accent(pxl(cancelled, 512 - 1, 150)), "calibration lines gone after cancel")
+    s.call(cfg_set, 6, 1)
+    def png2(b):
+        im = Image.new('RGB', (W, H)); pp = im.load()
+        for y in range(H):
+            for x in range(W):
+                v = struct.unpack_from('<H', b, (y * W + x) * 2)[0]
+                pp[x, y] = ((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3)
+        return im
+    sh = Image.new("RGB", (W, H * 3 + 20), (255, 255, 255))
+    for i, b in enumerate((cal2, bar, meas2)): sh.paste(png2(b), (0, i * (H + 10)))
+    sh.save(os.path.splitext(out)[0] + "_scale.png")
+
+    # power off: once 0x14355 has started (its first call is hooked), no overlay on the logo
     s.stub(0x123a4, lambda uc: 0)
     u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))
     u.mem_write(0x1941c0, struct.pack('<H', 0x100))

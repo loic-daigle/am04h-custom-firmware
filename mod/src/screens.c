@@ -5,7 +5,6 @@
 #include "features/mod.h"
 #include "fwui.h"
 
-#define OUTPUT_LCD (*(const volatile uint8_t *)0x169d48 == 1)
 
 /* ------------------------------------------------------------------ playback file name
  * 0x16119(1, frame) writes the name of the file being shown ([0x194228]) into the decoded frame
@@ -14,7 +13,7 @@
 int hk_pb_name(uint16_t *fb, fw_text2_t *d, uint32_t mode)
 {
     int m = cfg_get(CFG_OSD);
-    if (m == 1 || !OUTPUT_LCD || !font_ok() || !d->str) return fw_text2(fb, d, mode);
+    if (m == 1 || !font_ok() || !d->str) return fw_text2(fb, d, mode);   /* LCD (130,10) and HDMI (180,20) */
     if (m == 2) return 0;
     int asc = font_ascent(), h = asc * 2;
     int w = g_text_width(d->str) + asc * 2;
@@ -22,6 +21,18 @@ int hk_pb_name(uint16_t *fb, fw_text2_t *d, uint32_t mode)
     g_rrect(fb, x, y, w, h, h / 2, C_BG, 11);
     g_text(fb, d->str, x + asc, y + h / 2 + asc * 36 / 100, C_TEXT, 16);
     return 0;
+}
+
+/* ------------------------------------------------------------------ HDMI: playback "No File" / "No Card"
+ * On HDMI, 0x167C5 paints a big blue panel into the frame (the LCD path clears it to black), shows
+ * the message (ours: message card) and posts the frame (tail call at 0x168F8). We clear the frame
+ * to black before posting, so HDMI looks like the LCD. HDMI frames are 1024 x 608. */
+#define fw_post ((int (*)(uint32_t msg, void *buf))0x8c89)
+void *memset(void *d, int c, uint32_t n);
+int hk_hdmi_nofile_post(uint32_t msg, void *buf)
+{
+    if (buf && cfg_get(CFG_OSD) != 1) memset(buf, 0, 1024 * 608 * 2);
+    return fw_post(msg, buf);
 }
 
 /* ------------------------------------------------------------------ firmware update screen

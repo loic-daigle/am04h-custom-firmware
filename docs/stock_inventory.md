@@ -1,6 +1,16 @@
 # What the stock code still draws
 
-Written for v25. In v26, items 1-5 of "Still stock and reachable" are ours (hooks: 0x1615E, stamp mode 3, 0x18FD0, 5 new OSD icons, 0x12AE6..0x13020 + 0x12C9A/0x12CBA); item 8 (HDMI) remains. Addresses are RAM (code) addresses.
+Written for v25. In v26, items 1-5 of "Still stock and reachable" are ours (hooks: 0x1615E, stamp mode 3, 0x18FD0, 5 new OSD icons, 0x12AE6..0x13020 + 0x12C9A/0x12CBA); item 8 was wrong, see below.
+
+**HDMI correction (v27).** 0x7D0D and the HDMI copies of the drawing functions (0x5E78 slots,
+0x60A0 badges, 0x7464 timer, 0x7BA4 stamp) are never called: nothing points at 0x7D0D.
+
+* With HDMI plugged in, [0x169D48]=3 and live frames still go through 0x81BC. 0x81BC copies
+  0x130000 bytes (1024x608) instead of 0x12C800. All our OSD hooks run there, with the same 1024 stride.
+* The message box uses the HDMI branch of 0x60F4 (0x6038 at 0x65E2), which is already `hk_msgbox`.
+* There were only two HDMI-only differences:
+  * the playback file name (now drawn on both outputs);
+  * the blue panel of the playback "No File"/"No Card" screen (0x167C5). The frame is now cleared at the tail post 0x168F8. Addresses are RAM (code) addresses.
 
 ## How frames reach the screen
 

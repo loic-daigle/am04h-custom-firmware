@@ -17,7 +17,8 @@ SYSTEM = [
     (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string
     (0x130e6, 0x154e0, "hk_dyn_text"),   # message box text (0x13064)
     (0x131e0, 0x154e0, "hk_dyn_text"),   # message box text (0x13130, connect to PC)
-    (0x1615e, 0x15564, "hk_pb_name"),     # playback: file name over the picture
+    (0x1615e, 0x15564, "hk_pb_name"),
+    (0x168f8, 0x8c88, "hk_hdmi_nofile_post"),  # HDMI playback with no file: black, not a blue panel     # playback: file name over the picture
     (0x12ae6, 0x15564, "hk_upg_text"),    # firmware update screen: texts
     (0x12b00, 0x15564, "hk_upg_text"),
     (0x12b16, 0x15564, "hk_upg_text"),

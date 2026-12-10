@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v26)
+## Ours today (v27)
 
 | Area | State |
 |---|---|
@@ -35,7 +35,7 @@ firmware code), `mod/test_system.py` (display path, keys, mod menu, settings, st
 
 ## Still drawn by stock code
 
-Only the HDMI output (if the unit has a port) and dead dashcam code. See docs/stock_inventory.md.
+Only dead dashcam code. HDMI uses the same frame path as the screen (0x81BC), so it shows our UI too. See docs/stock_inventory.md.
 
 ## Editing
 

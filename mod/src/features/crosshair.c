@@ -27,20 +27,20 @@ static void frame(uint16_t *fb, int state)
     int g = cfg_get(CFG_GRID);
     if (g) {
         int n = g == 1 ? 3 : 8;
-        grid(fb, n, 48, C_BLACK, 4);
-        grid(fb, n, 20, C_WHITE, g == 1 ? 9 : 6);
+        grid(fb, n, 48, C_HALO, A_HALO - 2);
+        grid(fb, n, 20, C_LINE, g == 1 ? 9 : 6);
     }
     int m = cfg_get(CFG_CROSS);
     if (m == 1) return;
     int gap = m == 2 ? 24 : 14, arm = m == 2 ? 120 : 60;
     if (m == 3) gap = 14, arm = FB_W;              /* full lines to the screen edges */
-    arms(fb, gap, arm, 64, C_BLACK, 6);            /* halo: 4 px, faint */
-    g_circle16(fb, CX, CY, 3 * 16, 0, C_BLACK, 6);
-    arms(fb, gap, arm, 28, C_WHITE, 15);           /* line: 1.75 px */
-    g_circle16(fb, CX, CY, 3 * 16 / 2, 0, C_WHITE, 15);
+    arms(fb, gap, arm, 64, C_HALO, A_HALO);            /* halo: 4 px, faint */
+    g_circle16(fb, CX, CY, 3 * 16, 0, C_HALO, A_HALO);
+    arms(fb, gap, arm, 28, C_LINE, A_LINE);           /* line: 1.75 px */
+    g_circle16(fb, CX, CY, 3 * 16 / 2, 0, C_LINE, A_LINE);
     if (m == 2) {
-        g_circle16(fb, CX, CY, 60 * 16, 64, C_BLACK, 6);
-        g_circle16(fb, CX, CY, 60 * 16, 24, C_WHITE, 13);
+        g_circle16(fb, CX, CY, 60 * 16, 64, C_HALO, A_HALO);
+        g_circle16(fb, CX, CY, 60 * 16, 24, C_LINE, A_LINE - 2);
     }
 }
 

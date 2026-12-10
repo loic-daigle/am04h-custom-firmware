@@ -44,10 +44,10 @@ static int key(int k, int ev, int dur)
     return 1;                                       /* swallow everything while open */
 }
 
-#define PW 480
-#define ROW 48
-#define HDR 60
-#define FTR 44
+#define PW MM_W
+#define ROW MM_ROW
+#define HDR MM_HDR
+#define FTR MM_FTR
 
 static void frame(uint16_t *fb, int state)
 {
@@ -59,7 +59,7 @@ static void frame(uint16_t *fb, int state)
     int ph = HDR + N_ITEMS * ROW + 8 + FTR;
     int x = (FB_W - PW) / 2, y = (FB_H - ph) / 2;
 
-    g_rrect(fb, x, y, PW, ph, 18, C_BG, 16);
+    g_rrect(fb, x, y, PW, ph, MM_R, C_BG, 16);
     g_rrect(fb, x + 6, y + 6, PW - 12, HDR - 12, 14, C_CARD, 16);
     g_text(fb, "Mod settings", x + 24, y + HDR / 2 + asc * 36 / 100, C_TEXT, 16);
     const char *tag = "AM04H mod";

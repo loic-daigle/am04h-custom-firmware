@@ -10,7 +10,7 @@
  * Layout: the stock 320x240 window at (388,180) maps to an 800x600 area at (112,0):
  *   X = (x - 388) * 2.5 + 112      Y = (y - 180) * 2.5
  */
-#include "sdk/sdk.h"
+#include "theme.h"
 
 /* ------------------------------------------------------------------ firmware */
 typedef struct {
@@ -28,22 +28,7 @@ typedef struct {
 #define fw_measure     ((int (*)(fw_text_t *, uint16_t *))0x14b95)
 #define fw_string_load ((uint8_t *(*)(uint32_t lang, uint32_t id))0x14a59)
 
-/* ------------------------------------------------------------------ theme (RGB565) */
-#define C_BG     RGB(11, 14, 19)
-#define C_CARD   RGB(21, 26, 34)
-#define C_TRACK  RGB(38, 45, 58)
-#define C_ACCENT RGB(90, 200, 250)
-#define C_TINT   RGB(31, 58, 73)
-#define C_TEXT   RGB(243, 245, 249)
-#define C_SELTXT RGB(11, 14, 19)       /* text on the accent pill */
-#define C_SELICO RGB(90, 200, 250)     /* selected row: glyph in accent on its dark tile */
-#define C_TABICO RGB(140, 225, 255)
-
 /* ------------------------------------------------------------------ transform */
-#ifndef SC_NUM                      /* menu scale = SC_NUM / SC_DEN (build option) */
-#define SC_NUM 5
-#define SC_DEN 2
-#endif
 #define OX ((CANVAS_W - 320 * SC_NUM / SC_DEN) / 2)
 #define OY ((CANVAS_H - 240 * SC_NUM / SC_DEN) / 2)
 static inline int TX(int x) { return (x - UI_X0) * SC_NUM / SC_DEN + OX; }

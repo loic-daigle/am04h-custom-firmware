@@ -39,18 +39,12 @@ def main():
     full = os.path.join(out, "FW_full.bin")
     run(os.path.join(T, "build_v7e.py"), os.path.join(work, "theme", "dump_theme.bin"), full)
     os.remove(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"))
-    # 5. our code: high-resolution menus at 1.5x (mod/, asset pack at flash 0x109000)
-    pack = os.path.join(work, "modpack.bin")
-    run(os.path.join(HERE, "mod", "assetpack.py"), pack, "1.5")
-    hooks = subprocess.run([sys.executable, os.path.join(HERE, "mod", "hooks.py")], check=True,
-                           capture_output=True, text=True).stdout.splitlines()[-1].split()
+    # 5. our code (mod/): SDK, menu skin, OSD, features; asset pack at flash 0x109000
     v7e = os.path.join(work, "v7e_full.bin")
     shutil.move(full, v7e)
     sys.path.insert(0, os.path.join(HERE, "mod"))
-    import hooks as mod_hooks
-    run(os.path.join(HERE, "mod", "inject.py"), v7e, full,
-        *[os.path.join(HERE, "mod", "src", s) for s in mod_hooks.SOURCES],
-        *hooks, "--assets", pack, "-D", "SC_NUM=3", "-D", "SC_DEN=2")
+    import make as mod_make
+    mod_make.make(v7e, full, work)
     shutil.copy(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"), os.path.join(out, "gp_cardvr_upgrade.bin"))
     print("\ndone: out/FW_full.bin (flashrom) and out/gp_cardvr_upgrade.bin (SD card root)")
 

@@ -9,13 +9,18 @@ button press, and keep our own settings.
 
 | Path | Role |
 |---|---|
+| `src/theme.h` | **every colour and size** of our UI (menus scale, palette, overlays, mod menu) |
 | `src/sdk/sdk.h` | **the SDK**: everything a feature can use (start here) |
 | `src/sdk/gfx.c` | anti-aliased drawing into any 1024×600 RGB565 frame: fills, rounded rects, sub-pixel lines, any line, circles/rings |
 | `src/sdk/assets.c` | asset pack (icons, font) from flash `0x109000`, shared by all tasks; text drawing |
 | `src/sdk/system.c` | system hooks: frame present, key table, settings |
 | `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack) |
 | `src/features/` | features: `crosshair.c` (crosshair + grid), `keylog.c` (key HUD), `modmenu.c` (our own settings menu), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
-| `hooks.py` | every hooked call site + the source list (used by `build.py`) |
+| `src/osd.c` | live-view status icons redrawn at full resolution (replaces `0x5D9C`) |
+| `hooks.py` | every hooked call site + the source list |
+| `make.py` | asset pack + compile + inject on top of a base image (scale read from `theme.h`) |
+| `preview.py` | **see every screen on the PC**: builds, then renders menus + live view + mod menu into `preview/index.html` |
+| `live.py` | runs the real live-view display path in the emulator (fake camera image, keys, settings) |
 | `inject.py` | compile, place in the cave, retarget `BL`/`B.W` call sites, recompress, all checks; writes `<out>.syms` |
 | `assetpack.py` | builds the asset pack (icons from `tools/menu_icons.py`, font) at a given scale |
 | `emu.py` | Cortex-M4 emulator (unicorn) with the device memory map |
@@ -56,6 +61,7 @@ const feature_t feat_ring = { "ring", 0, frame, key };
 Add it to `features.c` and its file to `SOURCES` in `hooks.py`, then:
 
 ```
+python mod/preview.py                            # ~10 s: build + render every screen -> preview/index.html
 python build.py firmware/stock_dump.bin          # -> out/gp_cardvr_upgrade.bin (SD) and out/FW_full.bin
 python mod/verify.py out/FW_full.bin menus.png   # stock menus still render (13 screens, 0 errors)
 python mod/test_system.py out/FW_full.bin sys.png

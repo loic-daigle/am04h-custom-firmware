@@ -1,6 +1,6 @@
 /* Shared definitions of the bundled features: setting slots and button names. */
 #pragma once
-#include "../sdk/sdk.h"
+#include "../theme.h"
 
 /* setting slots (cfg_get/cfg_set); 0 is always the default value */
 enum {
@@ -20,14 +20,5 @@ enum {
  * MENU (0xF1BD: count > 0x18 -> message 0x7000). A held UP only repeats one step. */
 #define KEY_OPEN KEY_UP
 #define HOLD 40          /* scan ticks: the key scanner calls the handler once at 40 while held */
-
-/* theme (same as the menu skin) */
-#define C_BG     RGB(11, 14, 19)
-#define C_CARD   RGB(21, 26, 34)
-#define C_TRACK  RGB(38, 45, 58)
-#define C_ACCENT RGB(90, 200, 250)
-#define C_TEXT   RGB(243, 245, 249)
-#define C_DIM    RGB(140, 150, 165)
-#define C_SELTXT RGB(11, 14, 19)
 
 int modmenu_open(void);

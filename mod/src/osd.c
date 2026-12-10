@@ -86,32 +86,17 @@ static char *two(char *p, int v)
     return p;
 }
 
-/* digits on a fixed pitch (the width of '0') so a running timer does not jitter */
-static int text_tab(uint16_t *fb, const char *s, int x, int base, uint16_t c, int draw)
-{
-    char one[2] = {0, 0};
-    one[0] = '0';
-    int pitch = g_text_width(one);
-    for (; *s; s++) {
-        one[0] = *s;
-        int w = (*s >= '0' && *s <= '9') ? pitch : g_text_width(one);
-        if (draw) g_text(fb, one, x + (w - g_text_width(one)) / 2, base, c, 16);
-        x += w;
-    }
-    return x;
-}
-
 static void pill_text(uint16_t *fb, const char *s, int x, int y, int dot)
 {
     int asc = font_ascent(), h = asc * 2;
-    int w = text_tab(fb, s, 0, 0, 0, 0) + (dot ? asc : 0);
+    int w = g_text_tab(fb, s, 0, 0, 0, 0) + (dot ? asc : 0);
     g_rrect(fb, x, y, w + asc * 2, h, h / 2, C_BG, 11);
     int tx = x + asc;
     if (dot) {                                    /* 1 = red dot, 2 = its blink-off phase (space kept) */
         if (dot == 1) g_circle16(fb, (tx + asc / 3) * 16 + 8, (y + h / 2) * 16 + 8, asc * 16 * 3 / 10, 0, C_REC, 16);
         tx += asc;
     }
-    text_tab(fb, s, tx, y + h / 2 + asc * 36 / 100, C_TEXT, 1);
+    g_text_tab(fb, s, tx, y + h / 2 + asc * 36 / 100, C_TEXT, 1);
 }
 
 void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
@@ -122,7 +107,7 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     char s[12], *p = s;
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
     int asc = font_ascent();
-    int w = text_tab(fb, s, 0, 0, 0, 0) + asc * 3;
+    int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * 3;
     pill_text(fb, s, (FB_W - w) / 2, y * 3 / 2, red && !(OSD_BLINK & 1) ? 1 : 2);
 }
 

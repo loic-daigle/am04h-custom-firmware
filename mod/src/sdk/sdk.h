@@ -68,6 +68,9 @@ int  font_ok(void);
 int  font_ascent(void);
 int  g_text_width(const char *s);
 void g_text(uint16_t *fb, const char *s, int x, int baseline, uint16_t c, int a);
+/* digits on a fixed pitch; returns the end x; draw = 0 only measures */
+int  g_text_tab(uint16_t *fb, const char *s, int x, int baseline, uint16_t c, int draw);
+int  g_text_tab_n(uint16_t *fb, const char *s, int n, int x, int baseline, uint16_t c, int draw);
 /* small helpers */
 char *fmt_u(char *p, uint32_t v);          /* decimal, returns end */
 char *fmt_s(char *p, const char *s);

@@ -141,3 +141,24 @@ void g_text(uint16_t *fb, const char *s, int x, int baseline, uint16_t c, int a)
         x += g->adv;
     }
 }
+
+/* text with digits on a fixed pitch (the width of '0'): numbers that change do not move.
+ * Returns the end x; draw = 0 only measures. n < 0: whole string, else the first n chars. */
+int g_text_tab_n(uint16_t *fb, const char *s, int n, int x, int base, uint16_t c, int draw)
+{
+    char one[2] = {'0', 0};
+    int pitch = g_text_width(one);
+    for (; *s && n != 0; s++, n--) {
+        one[0] = *s;
+        int gw = g_text_width(one);
+        int w = (*s >= '0' && *s <= '9') ? pitch : gw;
+        if (draw) g_text(fb, one, x + (w - gw) / 2, base, c, 16);
+        x += w;
+    }
+    return x;
+}
+
+int g_text_tab(uint16_t *fb, const char *s, int x, int base, uint16_t c, int draw)
+{
+    return g_text_tab_n(fb, s, -1, x, base, c, draw);
+}

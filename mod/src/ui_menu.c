@@ -283,6 +283,124 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
     return 0;
 }
 
+/* ------------------------------------------------------------------ date / time editor (0x1A98D)
+ * Stock draws 3 lines in a card (old 439,226 256x160): the date "2000 / 00 / 00" (0x1AB18),
+ * the time "00 : 00 : 00" (0x1AB30) and the date format in 2 pieces "YY" + "/MM/DD"
+ * (0x1AB4E, 0x1AB6E); then for the selected field a chip (YEAR/DAY_SELECTBAR), two arrow images
+ * and the field again in blue (0x1AC42 / 0x1AD84), all at x positions computed for its 11-px
+ * font. We lay the lines out ourselves (centred, digits on a fixed pitch), find the selected
+ * field in its line by text and stock position, and draw chip + arrows at our position. */
+#define DT_X0 439
+#define DT_Y0 226
+#define DT_W  256
+#define DT_H  160
+#define DT_CW 11                      /* stock character advance in these lines */
+typedef struct { int sy; int sx[3]; int off[3]; int np; int px; char s[32]; } dtline_t;
+static dtline_t dtl[3];
+
+/* tabular text where spaces count double: the fields stand apart enough for the chip */
+static int dt_text_n(const char *s, int n, int x, int base, uint16_t c, int draw)
+{
+    for (; *s && n != 0; s++, n--) {
+        x = g_text_tab_n(cv, s, 1, x, base, c, draw);
+        if (*s == ' ') x = g_text_tab_n(cv, s, 1, x, base, c, 0);
+    }
+    return x;
+}
+
+static int dt_line(int sy) { return sy < 280 ? 0 : sy < 320 ? 1 : 2; }       /* stock y 251 / 296 / 341 */
+static int dt_mid(int k) { return TY(DT_Y0) + TS(DT_H) * (k + 1) / 4; }       /* our line centres */
+static int dt_base(int k) { return dt_mid(k) + font_ascent() * 36 / 100; }
+
+static void dt_draw_line(int k)
+{
+    dtline_t *l = &dtl[k];
+    int w = dt_text_n(l->s, -1, 0, 0, 0, 0);
+    l->px = TX(DT_X0) + (TS(DT_W) - w) / 2;
+    dt_text_n(l->s, -1, l->px, dt_base(k), C_TEXT, 1);
+}
+
+int hk_dt_text(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
+{
+    if (!font_ok()) return fw_text2(canvas, td, mode);
+    cv = canvas;
+    int k = dt_line(td->y);
+    dtline_t *l = &dtl[k];
+    int n = 0;
+    while (td->str[n] && n < 30) n++;
+    if (k < 2 || l->sy != td->y || l->np >= 3 || td->x <= l->sx[l->np ? l->np - 1 : 0]) {
+        l->np = 0; l->s[0] = 0;                       /* new line (or the format line restarts) */
+    } else {
+        /* a further piece of the format line: erase the line drawn so far, redraw it whole */
+        int w = dt_text_n(l->s, -1, 0, 0, 0, 0);
+        g_fill(cv, l->px - 2, dt_mid(k) - font_ascent(), w + 4, font_ascent() * 2, C_CARD, 16);
+    }
+    int at = 0;
+    while (l->s[at]) at++;
+    l->sy = td->y;
+    l->sx[l->np] = td->x;
+    l->off[l->np] = at;
+    l->np++;
+    for (int i = 0; i < n && at < 31; i++) l->s[at++] = (char)td->str[i];
+    l->s[at] = 0;
+    dt_draw_line(k);
+    return 0;
+}
+
+static void chevron(int cx, int cy, int dir, uint16_t c)      /* dir -1 up, +1 down */
+{
+    int a = TS(5) * 16, h = TS(3) * 16, t = 40;
+    g_line16(cv, cx * 16 - a, cy * 16 - dir * h, cx * 16, cy * 16 + dir * h, t, c, 16);
+    g_line16(cv, cx * 16, cy * 16 + dir * h, cx * 16 + a, cy * 16 - dir * h, t, c, 16);
+}
+
+int hk_dt_sel(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
+{
+    if (!font_ok()) return fw_text2(canvas, td, mode);
+    cv = canvas;
+    int k = dt_line(td->y);
+    dtline_t *l = &dtl[k];
+    const char *f = (const char *)td->str;
+    int n = 0;
+    while (f[n]) n++;
+    /* where is the field in the line: the matching position closest to the stock x */
+    int best = -1, bd = 1 << 30;
+    for (int p = 0; p < l->np; p++) {
+        int lim = p + 1 < l->np ? l->off[p + 1] : (int)sizeof(l->s);
+        for (int i = l->off[p]; l->s[i] && i < lim; i++) {
+            int j = 0;
+            while (j < n && l->s[i + j] == f[j]) j++;
+            if (j < n) continue;
+            int d = l->sx[p] + (i - l->off[p]) * DT_CW - td->x;
+            if (d < 0) d = -d;
+            if (d < bd) bd = d, best = i;
+        }
+    }
+    if (k == 2 && l->s[0]) { best = 0; n = 0; while (l->s[n]) n++; }  /* format: the whole format is the choice */
+    if (best < 0) return fw_text2(canvas, td, mode);
+    int x0 = dt_text_n(l->s, best, l->px, 0, 0, 0);
+    int x1 = dt_text_n(l->s + best, n, x0, 0, 0, 0);
+    int asc = font_ascent(), pad = TS(3), ch = asc * 17 / 10;
+    int top = dt_mid(k) - ch / 2;
+    g_rrect(cv, x0 - pad, top, x1 - x0 + 2 * pad, ch, TS(5), C_ACCENT, 16);
+    dt_text_n(l->s + best, n, x0, dt_base(k), C_SELTXT, 1);
+    int cx = (x0 + x1) / 2;
+    chevron(cx, top - TS(6), -1, C_ACCENT);
+    chevron(cx, top + ch + TS(6), 1, C_ACCENT);
+    return 0;
+}
+
+/* the stock chip and arrow images of the date editor: drawn by hk_dt_sel instead */
+int hk_dt_chip(const char *name, uint16_t *canvas, fw_desc_t *d, uint32_t mode)
+{
+    (void)name; (void)canvas; (void)d; (void)mode;
+    return 0;
+}
+void hk_dt_arrow(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
+{
+    (void)canvas; (void)px; (void)d; (void)mode;
+}
+
 /* layout callers (right-aligned titles, centred options) use measure: answer in old units */
 int hk_measure(fw_text_t *td, uint16_t *wh)
 {

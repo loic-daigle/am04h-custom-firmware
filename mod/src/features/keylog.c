@@ -13,7 +13,7 @@ static int key(int k, int ev, int dur)
 
 static void frame(uint16_t *fb, int state)
 {
-    (void)state;
+    if (!state) return;                          /* powering off */
     if (cfg_get(CFG_KEYHUD) == 1) return;
     if (k_idx < 0 || sys_frames() - k_at > 90 || !font_ok()) return;
     char s[48], *p = s;

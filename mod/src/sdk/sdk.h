@@ -62,6 +62,7 @@ const pent_t *asset(uint32_t key, const uint8_t **data);   /* 0 if missing or bu
 /* same, only an entry of this type (the same stock image can have a menu and an OSD version) */
 const pent_t *asset_t(uint32_t key, uint32_t type, const uint8_t **data);
 void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white, uint16_t black);
+void g_icon2w(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white);
 void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int a);   /* colour icon */
 int  font_ok(void);
 int  font_ascent(void);

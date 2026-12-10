@@ -12,12 +12,12 @@ enum {
     CFG_FREEZE = 5,     /* hold DOWN freezes the live picture: 0 on, 1 off */
 };
 
-/* ADC key index -> role. GUESSED from the stock handlers (0xF1BD = menu key, 0xF301 = record/OK,
- * 0xF149/0xF0A5 = next/previous); to be confirmed with the key HUD on the device. */
-#define KEY_MENU 2
-#define KEY_OK   1
-#define KEY_UP   4
-#define KEY_DOWN 5
+/* ADC key index -> button (measured on the device with the key HUD) */
+#define KEY_CAMERA 0
+#define KEY_MENU   2     /* MODE button */
+#define KEY_OK     3
+#define KEY_DOWN   4
+#define KEY_UP     5
 /* open the mod menu by holding this key. Not MENU: the stock firmware switches mode on a held
  * MENU (0xF1BD: count > 0x18 -> message 0x7000). A held UP only repeats one step. */
 #define KEY_OPEN KEY_UP

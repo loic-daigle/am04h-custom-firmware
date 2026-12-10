@@ -15,9 +15,20 @@
 
 static uint32_t frames;
 static int inited;
+static volatile int shutting_down;
 
 uint32_t sys_frames(void) { return frames; }
-int sys_live(void) { uint16_t s = FW_STATE; return s == ST_VIDEO || s == ST_PHOTO; }
+int sys_live(void) { uint16_t s = FW_STATE; return !shutting_down && (s == ST_VIDEO || s == ST_PHOTO); }
+
+/* Power off (0x14355) shows POWER_OFF_LOGO.JPG through the normal display path while the app
+ * state is still video/photo: we hook its first call (0x1435A -> 0x123A4) to know it started,
+ * so features stop drawing on the logo. */
+#define fw_poweroff_first ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x123a5)
+uint32_t hk_poweroff(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    shutting_down = 1;
+    return fw_poweroff_first(a0, a1, a2, a3);
+}
 
 int hk_present(void *queue, uint16_t *frame)
 {
@@ -28,7 +39,7 @@ int hk_present(void *queue, uint16_t *frame)
     }
     frames++;
     if (frame) {
-        int st = FW_STATE;
+        int st = shutting_down ? 0 : FW_STATE;    /* 0: no feature draws on the power-off logo */
         for (const feature_t *const *f = features; *f; f++)
             if ((*f)->frame) (*f)->frame(frame, st);
     }

@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v15)
+## Ours today (v16)
 
 | Area | State |
 |---|---|
@@ -39,7 +39,7 @@ firmware code), `mod/test_system.py` (display path, keys, mod menu, settings, st
 
 ## Waiting for the device
 
-* key numbers of each button (key HUD), to confirm UP = 4, DOWN = 5, OK = 1, MENU = 2
+* (done) keys: camera 0, MODE 2, OK 3, DOWN 4, UP 5
 * whether the selection bar shows after ▲/▼ (it was missing in a Test 3 photo)
 * photos of: live view, recording, Setup tab, playback, thumbnails, to check the new drawing
 

@@ -78,7 +78,7 @@ def main(path, out):
     s.call(hk_keymode, 1)                                  # again: must not wrap twice
     ents2 = [struct.unpack('<2I', bytes(u.mem_read(KTAB + 0x30 + 12 * i, 8))) for i in range(7)]
     check(ents2 == ents, "re-wrapping is idempotent")
-    # press key 4 in the photo state (its stock handler sends 0x702C then 0x7002)
+    # press key 4 (DOWN) in the photo state (its stock handler sends 0x702C then 0x7002)
     u.mem_write(0x1941c0, struct.pack('<H', 0x101))
     p = KTAB + 0x3a + 12 * 4
     u.mem_write(p, struct.pack('<H', 3))
@@ -112,7 +112,7 @@ def main(path, out):
     else:
         print("skip settings (no .syms file)")
 
-    # mod menu: hold UP (key 4, count 40) opens it and is swallowed; OK changes a value;
+    # mod menu: hold UP (key 5, count 40) opens it and is swallowed; OK changes a value;
     # MENU closes. Uses the wrapped handlers exactly like the key scanner does.
     def key(i, dur):
         n = len(sent)
@@ -126,17 +126,17 @@ def main(path, out):
         return bytes(u.mem_read(fr, W * H * 2))
     u.mem_write(0x1941c0, struct.pack('<H', 0x100))
     if cfg_set: s.call(cfg_set, 0, 0)
-    m = key(4, 40)
+    m = key(5, 40)
     check(m == [], f"hold UP swallowed (firmware messages {m})")
     shot3 = show()
     panel = struct.unpack_from('<H', shot3, (300 * W + 300) * 2)[0]
     check(panel < 0x2000, f"mod menu panel drawn (dark pixel {panel:#06x})")
-    m = key(5, 3) + key(4, 3) + key(1, 3)                # down, up, OK on row 0 (crosshair)
+    m = key(4, 3) + key(5, 3) + key(3, 3)                # down, up, OK on row 0 (crosshair)
     check(m == [], "keys swallowed while the menu is open")
     blk = bytes(u.mem_read(0x193b6c + 0x180, 9))
     check(blk[8] == 1, f"OK changed the crosshair setting to {blk[8]}")
     shot3 = show()
-    key(1, 3); key(1, 3); key(1, 3)                     # back round to 0 (Small)
+    key(3, 3); key(3, 3); key(3, 3)                     # back round to 0 (Small)
     key(2, 3)                                            # MENU closes
     shot4 = show()
     check(struct.unpack_from("<H", shot4, (300 * W + 300) * 2)[0] > 0x2000, "MENU closed the mod menu")
@@ -174,13 +174,25 @@ def main(path, out):
         return struct.unpack_from('<H', bytes(u.mem_read(f + (100 * W + 300) * 2, 2)))[0]
     u.mem_write(0x169d48 + 0x82, b"\x00")
     check(cam_show(0x1234) == 0x1234, "camera frame copied to the display frame")
-    m = key(5, 40)
+    m = key(4, 40)
     check(m == [], "hold DOWN swallowed (freeze)")
     a = cam_show(0x1111); b = cam_show(0x2222)
     check(a == 0x1111 and b == 0x1111, f"frozen picture kept ({a:#x}, {b:#x})")
-    key(5, 40)
+    key(4, 40)
     c = cam_show(0x3333)
     check(c == 0x3333, f"unfrozen ({c:#x})")
+
+    # power off: once 0x14355 has started (its first call is hooked), no overlay on the logo
+    syms = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
+    s.stub(0x123a4, lambda uc: 0)
+    u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100))
+    if cfg_set: s.call(cfg_set, 0, 0)
+    before = show()
+    s.call(syms["hk_poweroff"] | 1, 0, 0, 0, 0)
+    after = show()
+    px = lambda b: struct.unpack_from('<H', b, (300 * W + 512 + 40) * 2)[0]
+    check(px(before) > 0xE000 and px(after) < 0xE000, "no crosshair once power off started")
 
     # picture: frame 1 (crosshair) and frame 2 (HUD) side by side, halves
     def png(b):

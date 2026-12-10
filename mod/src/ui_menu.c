@@ -157,10 +157,10 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
     const uint8_t *data;
     const pent_t *e = asset_t((uint32_t)px, T_ICON2, &data);
     if (e) {
-        uint16_t white = mode == 2 ? C_SELICO : mode == 3 ? C_TABICO : C_TEXT;
         /* icons keep their old position; the hi-res art is centred on the scaled 32x32 box */
         int X = TX(d->x) + (TS(d->w) - e->w) / 2, Y = TY(d->y) + (TS(d->h) - e->h) / 2;
-        g_icon2(cv, e, data, X, Y, white, 0x0000);
+        if (mode == 3) g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);   /* active tab: glyph on its tile */
+        else g_icon2w(cv, e, data, X, Y, mode == 2 ? C_SELTXT : C_TEXT); /* rows: glyph only, dark on the pill */
         return;
     }
     if (!scratch_ok() || d->h > SCR_ROWS) { fw_blit(canvas, px, d, mode); return; }

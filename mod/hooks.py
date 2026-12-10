@@ -9,6 +9,7 @@ SYSTEM = [
     (0x7d90, 0x6cf8, "hk_present"),    # 0x7D0D: same for HDMI output (1024-wide frames, scaled by hardware)
     (0xfb72, 0xfa50, "hk_keymode"),    # key table set up (boot)
     (0x109ce, 0xfa50, "hk_keymode"),   # key table switched (mode change)
+    (0x1435a, 0x123a4, "hk_poweroff"),  # power off started (logo follows): stop drawing overlays
     (0x820c, 0x2b348, "hk_copy"),      # 0x81BC: camera frame -> display frame (freeze)
     (0x82e4, 0x5d9c, "hk_osd"),        # 0x81BC: live-view status icons
     (0x82c2, 0x73d4, "hk_timer"),      # 0x81BC: recording timer

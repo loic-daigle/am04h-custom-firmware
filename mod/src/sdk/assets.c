@@ -79,6 +79,14 @@ void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint
         }
 }
 
+/* ICON2, glyph layer only (no dark tile) */
+void g_icon2w(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white)
+{
+    for (int j = 0; j < e->h; j++)
+        for (int i = 0; i < e->w; i++, d += 2)
+            if (d[0]) g_blend8(fb, x + i, y + j, white, d[0] + (d[0] >> 7));
+}
+
 void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int a)
 {
     for (int j = 0; j < e->h; j++)

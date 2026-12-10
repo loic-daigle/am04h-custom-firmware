@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""
+menu_icons.py - OpenScope/Lucide-style icons for the AM04H menus, tabs and camera view.
+
+Hard rule found on the stock firmware: menu icons use ONLY three RGB565 values
+    0xFFFF white (glyph), 0x0000 black (tile / outline), 0x8C71 transparent.
+When an item is selected the firmware recolours black -> blue, so the black tile becomes
+the blue "selected" tile. Any other colour would break that highlight.
+
+Battery and SD icons are camera-view only and may use colour (green/amber/red).
+"""
+import math
+import os
+import struct
+import sys
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+W = H = 32
+SS = 8
+WHITE565, BLACK565, KEY = 0xFFFF, 0x0000, 0x8C71
+
+# Offsets of 32x32 icons inside the decompressed main code.
+# Verified on stock framed icons (black row, 30 white-frame rows, black row): every icon starts
+# 0x40 bytes (one 32-px row) BEFORE the first grid I used. Writing at the old grid put the previous
+# icon's last row on top of ours (black line) and shifted everything 1 px down.
+SHIFT = -0x40
+MENU_ICONS = {o + SHIFT: n for o, n in {
+    0xF0210: "resolution", 0xEF210: "exposure", 0xEE210: "date_tag", 0xE7A10: "date_time",
+    0xE7210: "auto_off", 0xE6A10: "screen_protect", 0xE5210: "language", 0xE4210: "light_freq",
+    0xE9210: "line_assist", 0xE3A10: "format", 0xE3210: "default", 0xE2A10: "version",
+}.items()}
+TAB_ICONS = {o + SHIFT: n for o, n in {0xF0A10: "setup_tab", 0xF1A10: "camera_photo", 0xF2210: "camera_video"}.items()}
+FOOTER_ICONS = {o + SHIFT: n for o, n in {
+    0xDF210: "key_ok", 0xDFA10: "arrow_right", 0xE0210: "arrow_left", 0xE0A10: "arrow_down", 0xE1210: "arrow_up",
+}.items()}
+MODE_ICON_AT = 0xE1A10 + SHIFT          # 64x32 "MODE + back arrow" (spans two 32x32 slots)
+CAMERA_ICONS = {}                         # kept for compatibility
+
+
+class Glyph:
+    """Two 1-bit layers at SS x resolution: 'white' (glyph) and 'black' (tile or outline)."""
+
+    def __init__(self):
+        self.white = Image.new("L", (W * SS, H * SS), 0)
+        self.black = Image.new("L", (W * SS, H * SS), 0)
+        self.dw = ImageDraw.Draw(self.white)
+        self.db = ImageDraw.Draw(self.black)
+
+    @staticmethod
+    def s(v):
+        return v * SS
+
+    # --- primitives on the white layer -------------------------------------------------
+    def line(self, pts, w=2.0, d=None):
+        d = d or self.dw
+        p = [(self.s(x), self.s(y)) for x, y in pts]
+        ww = int(self.s(w))
+        d.line(p, fill=255, width=ww, joint="curve")
+        for x, y in p:
+            r = ww / 2
+            d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+
+    def rrect(self, box, r, w=2.0, fill=False, d=None):
+        d = d or self.dw
+        x0, y0, x1, y1 = [self.s(v) for v in box]
+        if fill:
+            d.rounded_rectangle([x0, y0, x1, y1], radius=self.s(r), fill=255)
+        else:
+            d.rounded_rectangle([x0, y0, x1, y1], radius=self.s(r), outline=255, width=int(self.s(w)))
+
+    def circle(self, c, r, w=2.0, fill=False, d=None):
+        d = d or self.dw
+        cx, cy = c
+        box = [self.s(cx - r), self.s(cy - r), self.s(cx + r), self.s(cy + r)]
+        if fill:
+            d.ellipse(box, fill=255)
+        else:
+            d.ellipse(box, outline=255, width=int(self.s(w)))
+
+    def arc(self, c, r, a0, a1, w=2.0):
+        cx, cy = c
+        box = [self.s(cx - r), self.s(cy - r), self.s(cx + r), self.s(cy + r)]
+        self.dw.arc(box, a0, a1, fill=255, width=int(self.s(w)))
+        for a in (a0, a1):  # round caps
+            x = cx + (r - w / 2) * math.cos(math.radians(a))
+            y = cy + (r - w / 2) * math.sin(math.radians(a))
+            rr = self.s(w) / 2
+            self.dw.ellipse([self.s(x) - rr, self.s(y) - rr, self.s(x) + rr, self.s(y) + rr], fill=255)
+
+    def poly(self, pts, fill=True):
+        self.dw.polygon([(self.s(x), self.s(y)) for x, y in pts], fill=255 if fill else None,
+                        outline=None if fill else 255)
+
+    def erase(self, shape, *a, **k):
+        """Draw `shape` in black on the white layer (cut-outs)."""
+        d = ImageDraw.Draw(self.white)
+        if shape == "circle":
+            cx, cy, r = a
+            d.ellipse([self.s(cx - r), self.s(cy - r), self.s(cx + r), self.s(cy + r)], fill=0)
+        elif shape == "rect":
+            x0, y0, x1, y1 = a
+            d.rectangle([self.s(x0), self.s(y0), self.s(x1), self.s(y1)], fill=0)
+
+    # --- backgrounds ---------------------------------------------------------------------
+    def tile(self):
+        # rounded square, OpenScope icon tile; black -> turns blue when the item is selected
+        self.db.rounded_rectangle([self.s(1), self.s(1), self.s(31) - 1, self.s(31) - 1], radius=self.s(8), fill=255)
+
+    def outline_from_white(self, grow=1):
+        # 1 px black outline around the white glyph so it reads over the live image
+        from PIL import ImageFilter
+        self.black = self.white.filter(ImageFilter.MaxFilter(2 * grow * SS + 1))
+
+    # --- output --------------------------------------------------------------------------
+    def block(self, white_only=False):
+        w = self.white.resize((W, H), Image.BOX)
+        b = self.black.resize((W, H), Image.BOX)
+        out = bytearray()
+        for wv, bv in zip(w.getdata(), b.getdata()):
+            if wv >= 128:
+                v = WHITE565
+            elif not white_only and (bv >= 128 or wv >= 64):
+                v = BLACK565
+            else:
+                v = KEY
+            out += struct.pack("<H", v)
+        return bytes(out)
+
+
+# ------------------------------------------------------------------ menu glyphs (Lucide-like)
+C = 16  # centre
+
+
+def g_resolution(g):   # Lucide "scan" corners + inner frame
+    for (x, y, dx, dy) in ((8, 8, 1, 1), (24, 8, -1, 1), (8, 24, 1, -1), (24, 24, -1, -1)):
+        g.line([(x, y + 4 * dy), (x, y), (x + 4 * dx, y)])
+    g.rrect((12, 13, 20, 19), 1.5, 2)
+
+
+def g_exposure(g):     # Lucide "contrast": circle, right half filled (exposure)
+    g.circle((C, C), 8, 2)
+    g.dw.pieslice([g.s(C - 7), g.s(C - 7), g.s(C + 7), g.s(C + 7)], 270, 450, fill=255)
+
+
+def g_date_tag(g):     # Lucide "stamp"
+    g.line([(12, 22), (20, 22)])
+    g.rrect((8, 16, 24, 21), 1.5, 2)
+    g.line([(14, 16), (14, 13), (12.5, 10.5)])
+    g.line([(18, 16), (18, 13), (19.5, 10.5)])
+    g.arc((C, 10), 3.6, 180, 360, 2)
+
+
+def g_date_time(g):    # Lucide "clock"
+    g.circle((C, C), 8, 2)
+    g.line([(C, 11), (C, C), (19.5, 18)])
+
+
+def g_auto_off(g):     # Lucide "power"
+    g.arc((C, 17), 7.5, 305, 595, 2)   # open at the top
+    g.line([(C, 8), (C, 15)])
+
+
+def g_screen_protect(g):  # Lucide "moon"
+    g.circle((15, 17), 7.5, fill=True)
+    g.erase("circle", 19.5, 12.5, 6)
+
+
+def g_language(g):     # Lucide "globe"
+    g.circle((C, C), 8, 2)
+    g.line([(8.5, C), (23.5, C)], 1.8)
+    g.dw.ellipse([g.s(12.5), g.s(8), g.s(19.5), g.s(24)], outline=255, width=int(g.s(1.8)))
+
+
+def g_light_freq(g):   # Lucide "audio-waveform" (flicker frequency)
+    pts = []
+    for i in range(41):
+        x = 8 + i * 16 / 40
+        pts.append((x, C - 5 * math.sin((x - 8) / 16 * 2 * math.pi * 1.5)))
+    g.line(pts, 2)
+
+
+def g_line_assist(g):  # guide lines: Lucide-style converging lane lines
+    g.line([(9, 24), (13.5, 8)])
+    g.line([(23, 24), (18.5, 8)])
+    g.line([(C, 23), (C, 20)], 1.6)
+    g.line([(C, 16), (C, 13.5)], 1.6)
+    g.line([(C, 10), (C, 9)], 1.6)
+
+
+def g_format(g):       # Lucide "eraser"-like: card with sweep line -> format
+    g.poly([(10, 8), (19, 8), (23, 12), (23, 24), (10, 24)], fill=False)
+    g.line([(10, 8), (19, 8), (23, 12), (23, 24), (10, 24), (10, 8)])
+    g.line([(13, 19), (20, 19)], 1.8)
+    g.line([(13, 15), (17, 15)], 1.8)
+
+
+def g_default(g):      # Lucide "rotate-ccw" (reset to defaults)
+    g.arc((C, C), 7.5, 200, 520, 2)
+    g.poly([(7.2, 8.8), (12.8, 13.8), (7.2, 14.8)])
+
+
+def g_version(g):      # Lucide "info"
+    g.circle((C, C), 8.5, 2)
+    g.line([(C, 15.5), (C, 20.5)], 2)
+    g.circle((C, 11.2), 1.2, fill=True)
+
+
+def g_setup(g):        # Lucide "settings" gear
+    teeth = 8
+    pts = []
+    for i in range(teeth * 4):
+        a = i / (teeth * 4) * 2 * math.pi
+        r = 8.6 if (i % 4) in (0, 1) else 6.6
+        pts.append((C + r * math.cos(a + 0.2), C + r * math.sin(a + 0.2)))
+    g.poly(pts, fill=True)
+    g.erase("circle", C, C, 3.2)
+
+
+MENU_GLYPHS = {
+    "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
+    "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
+    "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,
+    "version": g_version, "setup_tab": g_setup,
+}
+
+
+def menu_icon(name):
+    g = Glyph()
+    MENU_GLYPHS[name](g)
+    g.tile()
+    return g.block()
+
+
+# ------------------------------------------------------------------ tabs (white only, no black edge)
+TAB_CENTRE = 21.0   # tab icons are drawn at screen y 8; the active-tab chip interior is centred on y 29
+
+
+def _centre_on_chip(g):
+    """Move the glyph so its bounding box is centred on block row TAB_CENTRE and column 16."""
+    from PIL import ImageChops
+    bb = g.white.getbbox()
+    cy = (bb[1] + bb[3]) / 2 / SS
+    cx = (bb[0] + bb[2]) / 2 / SS
+    g.white = ImageChops.offset(g.white, int(round((16 - cx) * SS)), int(round((TAB_CENTRE - cy) * SS)))
+    g.dw = ImageDraw.Draw(g.white)
+
+
+def tab_setup():
+    g = Glyph()
+    g_setup(g)
+    _centre_on_chip(g)
+    return g.block(white_only=True)
+
+
+def tab_photo():
+    g = Glyph()
+    g.rrect((5, 10, 27, 25), 4, fill=True)               # body
+    g.rrect((11.5, 7, 20.5, 12), 2.5, fill=True)         # top bump
+    g.erase("circle", C, 17.5, 4.8)
+    g.circle((C, 17.5), 2.8, fill=True)
+    _centre_on_chip(g)
+    return g.block(white_only=True)
+
+
+def tab_video():
+    g = Glyph()
+    g.rrect((3, 9, 20, 23), 4, fill=True)                # body
+    g.dw.rounded_rectangle([g.s(21.5), g.s(10.5), g.s(29), g.s(21.5)], radius=g.s(3), fill=255)  # lens block
+    g.erase("circle", 8.5, 13.5, 1.8)
+    _centre_on_chip(g)
+    return g.block(white_only=True)
+
+
+# ------------------------------------------------------------------ footer (white only)
+def _font(px):
+    from PIL import ImageFont
+    for f in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts", "Inter-Bold.otf"),
+              "/usr/share/fonts/opentype/inter/Inter-Bold.otf", "C:/Windows/Fonts/arialbd.ttf"):
+        try:
+            return ImageFont.truetype(f, int(px * SS))
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def key_chip(g, box, label, size=9):
+    """Rounded key chip: white outline pill with the label inside (OpenScope key hints)."""
+    g.rrect(box, (box[3] - box[1]) / 2 - 0.5, 2)
+    x0, y0, x1, y1 = box
+    g.dw.text((g.s((x0 + x1) / 2), g.s((y0 + y1) / 2 + 0.3)), label, font=_font(size), fill=255, anchor="mm")
+
+
+def key_ok():
+    g = Glyph()
+    key_chip(g, (4, 10, 28, 22), "OK", 8.5)
+    return g.block()
+
+
+def chevron(direction):
+    g = Glyph()
+    pts = {"right": [(13, 10), (19, 16), (13, 22)], "left": [(19, 10), (13, 16), (19, 22)],
+           "down": [(10, 13), (16, 19), (22, 13)], "up": [(10, 19), (16, 13), (22, 19)]}[direction]
+    g.line(pts, 2.4)
+    return g.block()
+
+
+def mode_back():
+    """64x32: [MODE] chip + Lucide 'undo-2' back arrow, white only."""
+    g = Glyph()
+    g.white = Image.new("L", (64 * SS, 32 * SS), 0)
+    g.black = Image.new("L", (64 * SS, 32 * SS), 0)
+    g.dw, g.db = ImageDraw.Draw(g.white), ImageDraw.Draw(g.black)
+    key_chip(g, (3, 9, 41, 23), "MODE", 8)
+    # undo-2: arrow pointing left with a rounded return
+    g.line([(47, 14), (51, 10.5)], 2)
+    g.line([(47, 14), (51, 17.5)], 2)
+    g.line([(47.5, 14), (55, 14)], 2)
+    g.arc((55, 18), 4, 270, 450, 2)
+    g.line([(55, 22), (50, 22)], 2)
+    w = g.white.resize((64, 32), Image.BOX)
+    out = bytearray()
+    for v in w.getdata():
+        out += struct.pack("<H", WHITE565 if v >= 128 else KEY)
+    return bytes(out)
+
+
+def build_all():
+    out = {off: menu_icon(n) for off, n in MENU_ICONS.items()}
+    tabs = {"setup_tab": tab_setup, "camera_photo": tab_photo, "camera_video": tab_video}
+    out.update({off: tabs[n]() for off, n in TAB_ICONS.items()})
+    foot = {"key_ok": key_ok, "arrow_right": lambda: chevron("right"), "arrow_left": lambda: chevron("left"),
+            "arrow_down": lambda: chevron("down"), "arrow_up": lambda: chevron("up")}
+    out.update({off: foot[n]() for off, n in FOOTER_ICONS.items()})
+    out[MODE_ICON_AT] = mode_back()     # 4096 bytes
+    return out
+
+
+def render_block(raw, bg=(128, 132, 128), selected=False, S=4, w=W):
+    h = len(raw) // 2 // w
+    px = struct.unpack("<%dH" % (w * h), raw)
+    img = Image.new("RGB", (w, h), bg)
+    cols = []
+    for v in px:
+        if v == KEY:
+            cols.append(bg)
+        elif v == BLACK565:
+            cols.append((40, 110, 255) if selected else (0, 0, 0))
+        elif v == WHITE565:
+            cols.append((255, 255, 255))
+        else:
+            cols.append((((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31))
+    img.putdata(cols)
+    return img.resize((w * S, h * S), Image.NEAREST)

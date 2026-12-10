@@ -22,8 +22,9 @@ OVERRIDE = {
     # date / time editor: our layout of the lines, the selected field, its chip and arrows
     0x1ab18: "hk_dt_text", 0x1ab30: "hk_dt_text", 0x1ab4e: "hk_dt_text", 0x1ab6e: "hk_dt_text",
     0x1ac42: "hk_dt_sel", 0x1ad84: "hk_dt_sel",
-    0x1abf2: "hk_dt_chip", 0x1ad18: "hk_dt_chip",
+    0x1abf2: "hk_dt_chip", 0x1ad18: "hk_dt_chip", 0x1ade2: "hk_dt_chip",   # 0x1ADE2: year last (M/D/Y, D/M/Y)
     0x1ac08: "hk_dt_arrow", 0x1ac1e: "hk_dt_arrow", 0x1ad36: "hk_dt_arrow", 0x1ad4e: "hk_dt_arrow",
+    0x1ae02: "hk_dt_arrow", 0x1ae1a: "hk_dt_arrow",
 }
 
 
@@ -33,7 +34,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/keylog.c", "features/modmenu.c",
+           "features/features.c", "features/crosshair.c", "features/modmenu.c",
            "features/freeze.c"]
 
 if __name__ == "__main__":

@@ -93,7 +93,7 @@ static void scratch_clear(int w, int h)
         for (int x = 0; x < w && x < CANVAS_W; x++)
             scratch[y * CANVAS_W + x] = KEY565;
 }
-static void scratch_present(int x, int y, int w, int h)
+__attribute__((noinline)) static void scratch_present(int x, int y, int w, int h)   /* noinline: audit.py watches it */
 {
     int X = TX(x), Y = TY(y), W = TS(w), H = TS(h);
     if (h > SCR_ROWS) h = SCR_ROWS;
@@ -248,7 +248,7 @@ int hk_blit_named(const char *name, uint16_t *canvas, fw_desc_t *d, uint32_t mod
     return r;
 }
 
-static int fallback_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
+__attribute__((noinline)) static int fallback_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)   /* noinline: audit.py watches it */
 {
     if (!scratch_ok()) return fw_text(canvas, td, mode);
     uint16_t wh[2] = {0, 0};

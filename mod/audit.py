@@ -14,6 +14,7 @@ recorded (text runs, icons, rounded rectangles) and checked:
   R4  text / icons on an accent pill are vertically centred on it (+-2 px)
   R5  accent pills keep a margin (>= 3 px) from the edges of the card / panel they sit in,
       and from the header / footer cards
+  R6  nothing is drawn by the stock fallback (an old low-res image or text scaled up)
 Exit code 1 if any rule fails."""
 import html, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,6 +68,11 @@ class Recorder:
         self.u, self.font, self.items = emu.u, font, []
         hooks = {"g_text": self.on_text, "g_rrect": self.on_rrect, "g_icon2": self.on_icon,
                  "g_icon2w": self.on_icon, "g_iconc": self.on_icon}
+        for name in ("scratch_present", "fallback_text"):
+            assert name in syms, f"{name} not visible: keep it noinline"
+            if name in syms:
+                self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, n: self.on_fallback(n), user_data=name,
+                                begin=syms[name] & ~1, end=syms[name] & ~1)
         for name, fn in hooks.items():
             a = syms[name] & ~1
             self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, f: f(), user_data=fn, begin=a, end=a)
@@ -100,6 +106,11 @@ class Recorder:
         h, rad, c, a = st
         self.items.append({"k": "rect", "box": (x, y, x + w, y + h), "c": c & 0xFFFF, "a": a, "r": rad, "fb": r[0]})
 
+    def on_fallback(self, name):
+        r, st = self.regs()
+        what = f"old image {r[2]}x{r[3]} at ({r[0]},{r[1]})" if name == "scratch_present" else "old text"
+        self.items.append({"k": "fallback", "what": what, "box": (0, 0, 0, 0), "fb": None})
+
     def on_icon(self):
         r, st = self.regs()
         etype, ew, eh = struct.unpack("<HHH", bytes(self.u.mem_read(r[1] + 4, 6)))
@@ -127,13 +138,13 @@ def overlap(a, b):
 def check(items, fb, font):
     """items drawn on the shown frame fb -> list of rule violations"""
     its = [i for i in items if i["fb"] == fb]
-    errs = []
+    errs = [f"R6 stock fallback: {i['what']}" for i in items if i["k"] == "fallback"]
     texts = [i for i in its if i["k"] == "text" and i["box"][0] < i["box"][2]]
     pills = [i for i in its if i["k"] == "rect" and i["c"] == ACCENT and i["a"] >= 15]
     conts = [i for i in its if i["k"] == "rect" and i["c"] in CONTAINERS and i["a"] >= 15]
     for i in its:
         b = i["box"]
-        if i["k"] != "rect" and not inside(b, (0, 0, W, H)):
+        if i["k"] in ("text", "icon") and not inside(b, (0, 0, W, H)):
             errs.append(f"R1 off screen: {i.get('s', i['k'])} {b}")
     for a in range(len(texts)):
         for b in range(a + 1, len(texts)):
@@ -196,8 +207,10 @@ def scenarios():
     for tab, (name, n) in pages.items():
         for sel in range(n):
             out.append((f"{name} row {sel}", menu(tab, sel)))
-    for f in range(7):
-        out.append((f"Date/time field {f}", menu(0x103, 0, 0x1a98d, (f,))))
+    for fmt, fname in ((0, "Y/M/D"), (1, "M/D/Y"), (2, "D/M/Y")):
+        for f in range(7):
+            def pre(s, fmt=fmt): s.u.mem_write(0x16a682, bytes([fmt]))     # the editor's date format
+            out.append((f"Date/time {fname} field {f}", menu(0x103, 0, 0x1a98d, (f,), pre)))
     for n in (2, 3, 4):
         for sel in range(n):
             def pre(s, n=n): s.u.mem_write(0x16a666, bytes([116, n]))
@@ -207,7 +220,6 @@ def scenarios():
     for name, setup in [("Live", lambda lv: lv.icons(4, 5, 16)),
                         ("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1))),
                         ("Live grid + large crosshair", lambda lv: (lv.icons(4, 5, 16), lv.cfg(0, 2), lv.cfg(1, 1))),
-                        ("Live key display", lambda lv: (lv.cfg(2, 0), lv.icons(4, 5, 16), lv.key(3, 3))),
                         ("Live freeze", "freeze")] + \
                        [(f"Mod menu row {k}", lambda lv, k=k: (lv.icons(4, 5, 16), lv.key(5, 40), [lv.key(4, 3) for _ in range(k)]))
                         for k in range(7)]:
@@ -239,7 +251,7 @@ def main():
                 img = Image.frombytes("RGB", (W, H), b"")  if False else None
                 s.canvas_png(fr, "/tmp/_a.png"); img = Image.open("/tmp/_a.png").convert("RGB")
             elif isinstance(sc, tuple):
-                lv = Live(fw); lv.cfg(2, 1)
+                lv = Live(fw)
                 rec = Recorder(lv.s, syms, font)
                 if sc[1] == "freeze":
                     lv.icons(4, 5, 16); lv.key(4, 40)

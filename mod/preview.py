@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 from live import Live  # noqa: E402
 import verify  # noqa: E402
 
-CFG_CROSS, CFG_GRID, CFG_KEYHUD, CFG_OSD = 0, 1, 2, 3
+CFG_CROSS, CFG_GRID, CFG_OSD = 0, 1, 3
 
 
 def main():
@@ -28,7 +28,6 @@ def main():
 
     def live(name, setup, frames=1):
         lv = Live(fw)
-        lv.cfg(CFG_KEYHUD, 1)
         setup(lv)
         p = os.path.join(out, name.replace(" ", "_").lower() + ".png")
         Live.image(lv.show(frames)).save(p)
@@ -40,7 +39,6 @@ def main():
     live("Crosshair large + thirds", lambda lv: (lv.icons(4, 5, 16), lv.cfg(CFG_CROSS, 2), lv.cfg(CFG_GRID, 1)))
     live("Fine grid", lambda lv: (lv.icons(2, 5, 17), lv.cfg(CFG_CROSS, 3), lv.cfg(CFG_GRID, 2)))
     live("Mod menu", lambda lv: (lv.icons(4, 5, 16), lv.key(5, 40)))
-    live("Key display", lambda lv: (lv.cfg(CFG_KEYHUD, 0), lv.icons(4, 5, 16), lv.key(3, 3)))
 
     rows, errors = verify.run_all(fw)
     for name, im, _note in rows:

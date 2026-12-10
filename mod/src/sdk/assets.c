@@ -8,7 +8,7 @@ _Static_assert(sizeof(pent_t) == 24, "pent_t");
 
 static uint8_t *pack;
 static uint32_t pack_n;
-static void *cache[64];
+static void *cache[128];
 static int pack_state;             /* 0 = not tried, 1 = ok, -1 = unavailable */
 static volatile uint32_t busy;
 
@@ -25,7 +25,7 @@ static int pack_load(void)
     pack_state = -1;
     uint32_t hdr[64];
     fw_flash_read(PACK_FLASH, hdr);
-    if (hdr[0] != 0x50444F4Du /* 'MODP' */ || hdr[1] == 0 || hdr[1] > 64 || hdr[2] > 0x37000) return 0;
+    if (hdr[0] != 0x50444F4Du /* 'MODP' */ || hdr[1] == 0 || hdr[1] > 128 || hdr[2] > 0x37000) return 0;
     uint32_t total = (hdr[2] + 255) & ~255u;
     uint8_t *p = fw_malloc(total);
     if (!p) return 0;

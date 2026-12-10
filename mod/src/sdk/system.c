@@ -65,6 +65,17 @@ static void dispatch(uint16_t *p, int ev)
 static void kw_press(uint16_t *p) { dispatch(p, KEV_RELEASE); }
 static void kw_long(uint16_t *p) { dispatch(p, KEV_LONG); }
 
+/* a short press of key i, as if the user pressed it (the stock handler under our wrapper) */
+void sys_press(int i)
+{
+    if ((unsigned)i >= KEY_N || !orig[KEV_RELEASE][i]) return;
+    volatile uint16_t *p = (volatile uint16_t *)(KTAB + 0x3a + 12 * i);
+    uint16_t old = *p;
+    *p = 3;
+    orig[KEV_RELEASE][i]((uint16_t *)p);
+    *p = old;
+}
+
 static void wrap_keys(void)
 {
     for (int i = 0; i < KEY_N; i++) {

@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v27)
+## Ours today (v28)
 
 | Area | State |
 |---|---|
@@ -26,11 +26,12 @@ nothing to add.
 | Firmware update screen | centred title, hint, progress bar and % (loads our font before any flash write; stock if it can't) |
 | Overlays | crosshair (4 styles), grid (thirds / fine), stock Line Assist as AA lines; also on HDMI |
 | Freeze | hold DOWN in live view: the picture freezes (icons/timer stay live), hold again to resume |
-| Mod settings menu | hold UP in live view; values saved with the firmware's config at power off |
+| Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |
+| Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; hold UP in live view opens it; saved with the firmware's config at power off |
 
 
-Everything above is checked on the PC on every build: `mod/audit.py` (70 screens against the layout rules), `mod/verify.py` (16 menu screens, real
-firmware code), `mod/test_system.py` (display path, keys, mod menu, settings, status icons),
+Everything above is checked on the PC on every build: `mod/audit.py` (109 screens against the layout rules), `mod/verify.py` (16 menu screens, real
+firmware code), `mod/test_system.py` (display path, keys, settings, status icons), `mod/test_menu.py` (our menu, key by key),
 `mod/perf.py` (cost per frame: ~0.6 M instructions).
 
 ## Still drawn by stock code

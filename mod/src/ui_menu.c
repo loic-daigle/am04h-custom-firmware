@@ -115,7 +115,9 @@ static int row_top(int k)
 #define SUB_Y0 226
 #define SUB_H  160
 #define SUB_PH TS(26)
-static int sub_k(int y) { return (y >= 230 && y < 390) ? (y - 230) / 40 : -1; }
+/* nearest slot: the stock bar is 4 px above its text, and Format / Reset start 76 px lower
+ * (bar 306, text ~315) under their two warning lines */
+static int sub_k(int y) { return (y >= 226 && y < 390) ? (y - 210) / 40 : -1; }
 static int sub_top(int k)
 {
     int g = (TS(SUB_H) - 4 * SUB_PH) / 5;
@@ -382,6 +384,11 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
 {
     if (!in_window(td->x, td->y) || !font_ok()) return fw_text2(canvas, td, mode);
     cv = canvas;
+    if (*(volatile uint16_t *)0x16a668 == 115) {     /* Version page (0x1B089): centred in its card */
+        const uint8_t *v = (const uint8_t *)td->str;
+        draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(TY(226) + TS(160) / 2), C_TEXT);
+        return 0;
+    }
     /* footer page number: centred on the footer band like the footer icons */
     int foot = td->y >= 370;
     int yc = foot ? ycell_for(FTR_MID) : TY(td->y);
@@ -552,4 +559,88 @@ int hk_usbmode(uint16_t *canvas, fw_text_t *td, uint32_t mode)
     g_text(cv, hint, (FB_W - hw) / 2, ty + asc * 2, C_DIM, 16);
     fw_free(s);
     return 0;
+}
+
+/* ------------------------------------------------------------------ our own menu pages (menu.c)
+ * Drawn with the same skin, in the stock coordinate language, so the look is exactly the one
+ * above: header card with tab chips and title, 4 rows per screen, footer with page number. */
+#include "menu.h"
+#define fw_lang() ((int)(*(const volatile uint8_t *)0x193b6c) - 1)
+
+uint8_t *skin_str(uint16_t id) { return str_load((uint32_t)fw_lang(), id); }
+int skin_lang(void) { return fw_lang(); }
+
+static void skin_row_custom(int k, const char *label, const char *value, int sel)
+{
+    int yc = ycell_for(row_top(k) + PILL_H / 2);
+    draw_text((const uint8_t *)label, TX(439), yc, sel ? C_SELTXT : C_TEXT);
+    if (!value || !cfg_get_menu_values()) return;
+    int xr = TX(397 + 296) - TS(9), w = g_text_width(value);
+    if (xr - w > TX(439) + g_text_width(label) + TS(8))
+        draw_text((const uint8_t *)value, xr - w, yc, sel ? C_SELTXT : C_DIM);
+}
+
+void skin_page(uint16_t *canvas, const skin_page_t *p)
+{
+    cv = canvas;
+    if (!font_ok()) return;
+    int lang = fw_lang();
+    /* header: active tab chip, tab icons, title right-aligned (stock x = 692 - width + 2, y 203) */
+    for (int t = 0; t < p->ntabs; t++) {
+        int x = 397 + 58 * t;
+        if (t == p->active) { fw_desc_t c = {48, 39, 0x8C71, (uint16_t)x, 190}; draw_sprite("TOPBAR.GPZP", &c); }
+        fw_desc_t d = {32, 32, 0x8C71, (uint16_t)(x + 8), 190};
+        hk_blit(cv, (const uint16_t *)p->tab_icon[t], &d, t == p->active ? 3 : 1);
+    }
+    const uint8_t *title = (const uint8_t *)p->title;
+    uint8_t *tl = 0;
+    if (!title && p->title_id) title = tl = str_load((uint32_t)lang, p->title_id);
+    if (title) {
+        int ow = (text_width(title) * SC_DEN + SC_NUM - 1) / SC_NUM + 2;
+        draw_text(title, TX(692 - ow + 2), TY(203), C_TEXT);
+    }
+    if (tl) fw_free(tl);
+    /* footer: MODE+back, up, down, OK, then the page number */
+    static const uint32_t ficon[4] = {0x14752c, 0x146d2c, 0x14652c, 0x144d2c};
+    static const uint16_t fx[4] = {397, 527, 547, 599};
+    for (int i = 0; i < 4; i++) {
+        fw_desc_t d = {(uint16_t)(i ? 32 : 64), 32, 0x8C71, fx[i], 386};
+        hk_blit(cv, (const uint16_t *)ficon[i], &d, 1);
+    }
+    int first = p->sel > 0 ? p->sel & ~3 : 0;
+    char pg[4] = {(char)('0' + first / 4 + 1), '/', (char)('0' + (p->nrows + 3) / 4), 0};
+    fw_text2_t pt = {0xFFFF, 0, 661, 391, 0x400, 600, pg};
+    if (p->pageno) hk_text2(cv, &pt, 2);
+    /* rows */
+    for (int k = 0; k < 4 && first + k < p->nrows; k++) {
+        const skin_row_t *r = &p->rows[first + k];
+        int on = p->sel >= 0 && first + k == p->sel;
+        if (on) { fw_desc_t b = {296, 40, 0x8C71, 397, (uint16_t)(230 + 40 * k)}; draw_sprite("SELECTBAR_LONG.GPZP", &b); }
+        if (r->icon) {
+            fw_desc_t d = {32, 32, 0x8C71, 402, (uint16_t)(233 + 40 * k)};
+            hk_blit(cv, (const uint16_t *)r->icon, &d, on ? 2 : 1);
+        }
+        if (r->label) skin_row_custom(k, r->label, r->value, on);
+        else {
+            fw_text_t td = {(uint16_t)(on ? 0x001F : 0xFFFF), 0, 439, (uint16_t)(240 + 40 * k), 0x400, 600,
+                            (uint16_t)lang, r->id, 0};
+            hk_row_text(cv, &td, 2);
+        }
+    }
+}
+
+/* option card for our own items (stock look: card 439,226 256x160, bar 459 216x32, 4 slots) */
+void skin_options(uint16_t *canvas, const char *const *opts, int n, int sel)
+{
+    cv = canvas;
+    if (!font_ok()) return;
+    fw_desc_t c = {256, 160, 0x8C71, 439, 226};
+    draw_sprite("SELECTBOX_SUB.GPZP", &c);
+    int first = sel & ~3;
+    for (int k = 0; k < 4 && first + k < n; k++) {
+        int on = first + k == sel;
+        if (on) { fw_desc_t b = {216, 32, 0x8C71, 459, (uint16_t)(230 + 40 * k)}; draw_sprite("SELECTBAR_MIDD.GPZP", &b); }
+        const uint8_t *s = (const uint8_t *)opts[first + k];
+        draw_text(s, TX(439) + (TS(256) - text_width(s)) / 2, ycell_for(sub_top(k) + SUB_PH / 2), on ? C_SELTXT : C_TEXT);
+    }
 }

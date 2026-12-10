@@ -78,6 +78,7 @@ char *fmt_s(char *p, const char *s);
 /* ------------------------------------------------------------------ system */
 uint32_t sys_frames(void);                 /* frames presented since boot */
 int  sys_live(void);                       /* live camera view (video or photo, not in a menu) */
+void sys_press(int key);                 /* a short press, as the user would do it */
 
 /* settings: 48 bytes that survive power off (saved with the firmware's config) */
 #define CFG_SIZE 48

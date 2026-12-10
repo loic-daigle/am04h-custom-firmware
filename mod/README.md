@@ -14,8 +14,9 @@ button press, and keep our own settings.
 | `src/sdk/gfx.c` | anti-aliased drawing into any 1024×600 RGB565 frame: fills, rounded rects, sub-pixel lines, any line, circles/rings |
 | `src/sdk/assets.c` | asset pack (icons, font) from flash `0x109000`, shared by all tasks; text drawing |
 | `src/sdk/system.c` | system hooks: frame present, key table, settings |
-| `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack) |
-| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `modmenu.c` (our own settings menu), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
+| `src/menu.c` | **our menu**: the tabs, their items, their order and names in one table (see "Editing the menu") |
+| `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack); also draws our pages |
+| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `modmenu.c` (hold UP: open the menu on Tools), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
 | `src/strings.c` | **text overrides**: change any stock UI text by its id (`docs/strings_en.txt`) |
 | `src/osd.c` | live-view status icons redrawn at full resolution (replaces `0x5D9C`) |
 | `hooks.py` | every hooked call site + the source list |
@@ -28,6 +29,7 @@ button press, and keep our own settings.
 | `assetpack.py` | builds the asset pack (icons from `tools/menu_icons.py`, font) at a given scale |
 | `emu.py` | Cortex-M4 emulator (unicorn) with the device memory map |
 | `screens.py`, `verify.py` | run the **real firmware menu code** and render 13 screens (regression) |
+| `menusim.py`, `test_menu.py` | drive the **real menu state key by key** (OK / UP / DOWN / MODE like `0x1BFBD`) and test our menu: tabs, Tools items, stock items applied by the firmware, leaving, hold-UP |
 | `test_system.py` | run the **real display path and key handlers** with our hooks: overlays, key wrapping, mod menu, settings |
 
 ## How it hooks in
@@ -48,6 +50,33 @@ button press, and keep our own settings.
 * **Threads**: frame callbacks run in the display task, key callbacks in the peripheral task, the
   menu skin in the UI task. Key callbacks only set flags; drawing happens in frame callbacks.
   No floating point (unknown whether the RTOS saves FPU registers).
+
+## Editing the menu
+
+`src/menu.c` holds the whole menu as a table. Each visit shows the page of the mode it was opened
+from (Video / Photo / Playback), then **Tools**, then **Setup**; MODE steps through them and leaves
+after the last one (hold MODE also leaves). Hold UP in the live view opens it on Tools.
+
+```c
+static const item_t video[] = { S(5, 0x155d2c), S(6, 0x154d2c), S(7, 0x153d2c) };   /* stock items */
+static const item_t tools[] = {
+    M(CFG_CROSS, 0x544C0000, "Crosshair", v_cross),     /* our item: setting slot, icon, name, values */
+    ...
+};
+```
+
+* **reorder / move**: move a line (a stock item works on any page: its id carries it)
+* **hide**: delete the line;  **rename**: a stock item's text is in `strings.c` (by id)
+* **new setting**: a slot in `features/mod.h`, its values array, one `M(...)` line, an icon
+  in `tools/menu_icons.py` (+ its key in `assetpack.py`)
+* stock items keep the stock code for everything behind them (option lists, date editor,
+  format, delete...): `S(id, icon)` with the string id from `docs/strings_en.txt`
+
+How it works: we take over the page level (drawing: all calls of `0x19B8D` / `0x19A7D`; keys:
+`0x1B9E5` OK, `0x1BBE9` UP/DOWN, `0x1A0E1` MODE at their call sites in `0x1BFBD`). Opening a
+stock item sets the stock page base to its id and hands it to `0x1B9E5`; the stock flow comes
+back to the page through `0x19B8D`. With the Tools tab off (`MENU_TOOLS 0`) the menu gives the
+same frames as the stock one, key for key (checked with `menusim.py` against v27).
 
 ## Adding a feature
 

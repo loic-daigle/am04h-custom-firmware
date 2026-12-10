@@ -110,8 +110,9 @@ def main(path, out):
     else:
         print("skip settings (no .syms file)")
 
-    # mod menu: hold UP (key 5, count 40) opens it and is swallowed; OK changes a value;
-    # MENU closes. Uses the wrapped handlers exactly like the key scanner does.
+    # hold UP (key 5, count 40) in the live view: swallowed, then a MODE press reaches the firmware
+    # (0x7008 opens its menu, which menu.c starts on the Tools tab). Uses the wrapped handlers
+    # exactly like the key scanner does.
     def key(i, dur):
         n = len(sent)
         pp = KTAB + 0x3a + 12 * i
@@ -125,21 +126,9 @@ def main(path, out):
     u.mem_write(0x1941c0, struct.pack('<H', 0x100))
     if cfg_set: s.call(cfg_set, 0, 0)
     m = key(5, 40)
-    check(m == [], f"hold UP swallowed (firmware messages {m})")
-    shot3 = show()
-    panel = struct.unpack_from('<H', shot3, (300 * W + 300) * 2)[0]
-    check(panel < 0x2000, f"mod menu panel drawn (dark pixel {panel:#06x})")
-    m = key(4, 3) + key(5, 3) + key(3, 3)                # down, up, OK on row 0 (crosshair)
-    check(m == [], "keys swallowed while the menu is open")
-    blk = bytes(u.mem_read(0x193b6c + 0x180, 9))
-    check(blk[8] == 1, f"OK changed the crosshair setting to {blk[8]}")
-    shot3 = show()
-    key(3, 3); key(3, 3); key(3, 3)                     # back round to 0 (Small)
-    key(2, 3)                                            # MENU closes
-    shot4 = show()
-    check(struct.unpack_from("<H", shot4, (300 * W + 300) * 2)[0] > 0x2000, "MENU closed the mod menu")
+    check(m == [0x7008], f"hold UP -> MODE press (firmware messages {[hex(x) for x in m]})")
     m = key(4, 3)
-    check(0x702c in m, "keys reach the firmware again after closing")
+    check(0x702c in m, "other keys reach the firmware")
 
     # live-view status icons: battery, photo mode, SD, record dot visible; hi-res from the pack
     bits = (1 << 4) | (1 << 5) | (1 << 16) | (1 << 10)
@@ -201,9 +190,8 @@ def main(path, out):
                 v = struct.unpack_from('<H', b, (y * W + x) * 2)[0]
                 px[x, y] = ((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3)
         return im
-    sheet = Image.new('RGB', (W, H * 4 + 30), (255, 255, 255))
-    sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10)); sheet.paste(png(shot3), (0, 2 * H + 20))
-    sheet.paste(png(shot5), (0, 3 * H + 30))
+    sheet = Image.new("RGB", (W, H * 3 + 20), (255, 255, 255))
+    sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10)); sheet.paste(png(shot5), (0, 2 * H + 20))
     sheet.save(out)
     errs = [l for l in s.log if 'rror' in l or 'fail' in l.lower()]
     print("firmware log:", [l.strip() for l in s.log][-8:])

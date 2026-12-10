@@ -73,6 +73,10 @@ class Recorder:
             if name in syms:
                 self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, n: self.on_fallback(n), user_data=name,
                                 begin=syms[name] & ~1, end=syms[name] & ~1)
+        def wiped(uc, addr, sz, ud):               # 0x4628C(dst, src, n): a whole-canvas copy (snapshot
+            dst = uc.reg_read(UC_ARM_REG_R0)       # restore) hides what was drawn on dst before
+            self.items[:] = [i for i in self.items if i.get("fb") != dst]
+        self.u.hook_add(UC_HOOK_CODE, wiped, begin=0x4628c, end=0x4628c)
         for a, what in ((0x6038, "stock message box"), (0x5F58, "stock message box"), (0x6674, "stock blue panel"), (0x7874, "stock playback date")):
             self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, w: self.items.append(
                 {"k": "fallback", "what": w, "box": (0, 0, 0, 0), "fb": None}), user_data=what, begin=a, end=a)
@@ -141,6 +145,10 @@ def overlap(a, b):
 def check(items, fb, font):
     """items drawn on the shown frame fb -> list of rule violations"""
     its = [i for i in items if i["fb"] == fb]
+    # drop what a later opaque card covers (the page under an option card / dialog)
+    covers = [(n, i["box"]) for n, i in enumerate(its)
+              if i["k"] == "rect" and i["c"] in CONTAINERS and i["a"] >= 15]
+    its = [i for n, i in enumerate(its) if not any(m > n and overlap(i["box"], cb) for m, cb in covers)]
     errs = [f"R6 stock fallback: {i['what']}" for i in items if i["k"] == "fallback"]
     texts = [i for i in its if i["k"] == "text" and i["box"][0] < i["box"][2]]
     pills = [i for i in its if i["k"] == "rect" and i["c"] == ACCENT and i["a"] >= 15]
@@ -235,6 +243,23 @@ def scenarios():
                        [(f"Mod menu row {k}", lambda lv, k=k: (lv.icons(4, 5, 16), lv.key(5, 40), [lv.key(4, 3) for _ in range(k)]))
                         for k in range(7)]:
         out.append((name, ("live", setup)))
+    # our menu engine (menu.c), driven key by key: every row of every tab, our option cards and
+    # the stock dialogs opened from our pages
+    tabs = {0x100: ("Video", 3), 0x101: ("Photo", 7), 0x102: ("Playback", 2)}
+    for prev, (tname, n) in tabs.items():
+        for r in range(n):
+            out.append((f"Menu {tname} row {r}", ("menu", prev, ["DOWN"] + ["DOWN"] * r)))
+    for r in range(5):
+        out.append((f"Menu Tools row {r}", ("menu", 0x100, ["MODE"] + ["DOWN"] * r + ["UP", "DOWN"])))
+        out.append((f"Menu Tools options {r}", ("menu", 0x100, ["MODE", "DOWN"] + ["DOWN"] * r + ["UP", "OK"])))
+    for r in range(9):
+        out.append((f"Menu Setup row {r}", ("menu", 0x100, ["MODE", "MODE"] + ["DOWN"] * r + ["UP", "DOWN"])))
+    for label, keys in (("Version", ["UP", "OK"]), ("Reset confirm", ["UP", "UP", "OK"]),
+                        ("Format confirm", ["UP", "UP", "UP", "OK"]), ("Format confirm, Confirm", ["UP", "UP", "UP", "OK", "DOWN"]),
+                        ("Date editor", ["OK"]), ("Auto power off options", ["DOWN", "DOWN", "OK"])):
+        out.append((f"Menu Setup {label}", ("menu", 0x100, ["MODE", "MODE", "DOWN"] + keys)))
+    out.append(("Menu Playback delete", ("menu", 0x102, ["DOWN", "OK"])))
+    out.append(("Menu Playback protect", ("menu", 0x102, ["DOWN", "DOWN", "OK", "DOWN"])))
     return out
 
 
@@ -261,6 +286,16 @@ def main():
                 fr = fr[-1] if fr else struct.unpack("<I", bytes(s.u.mem_read(0x16a670, 4)))[0]
                 img = Image.frombytes("RGB", (W, H), b"")  if False else None
                 s.canvas_png(fr, "/tmp/_a.png"); img = Image.open("/tmp/_a.png").convert("RGB")
+            elif isinstance(sc, tuple) and sc[0] == "menu":
+                from menusim import MenuSim
+                m = MenuSim(fw, sc[1])
+                rec = Recorder(m.s, syms, font)
+                for k in sc[2][:-1]:
+                    m.key(k)
+                rec.items.clear()
+                m.key(sc[2][-1])
+                fr = m.frame
+                m.png("/tmp/_a.png"); img = Image.open("/tmp/_a.png").convert("RGB")
             elif isinstance(sc, tuple):
                 lv = Live(fw)
                 rec = Recorder(lv.s, syms, font)

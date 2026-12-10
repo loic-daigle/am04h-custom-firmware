@@ -103,6 +103,11 @@ def build_icons():
     # icons the stock UI never had (keys outside RAM, see USB_ICON in ui_menu.c)
     for key, name in ((0x55534230, "usb_storage"), (0x55534231, "usb_camera"), (0x55534232, "usb_charge")):
         items.append((key, name, 32, lambda n=name: M.menu_icon(n)))
+    # our menu (menu.c): Tools rows 'TL'00.., the Tools tab 'TL'10
+    for i, name in enumerate(("crosshair", "grid", "status", "values", "freeze")):
+        items.append((0x544C0000 + i, name, 32, lambda n=name: M.menu_icon(n)))
+    items.append((0x544C0010, "tools_tab", 32, M.tab_tools))
+    items.append((0x156D2C, "playback_tab", 32, M.tab_playback))   # Playback page tab (stock image address)
     out = []
     for key, name, wpx, fn in items:
         wl, bl = _layers(fn, wpx) if fn else _mode_back_layers()

@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""test_menu.py - our menu engine (menu.c), driven key by key with the real firmware (menusim).
+
+    python mod/test_menu.py build_full.bin [--ref other_full.bin]
+
+Checks the tab order, our Tools items (open, move, apply, cancel), that stock items still apply
+through the firmware, that MODE on the last tab leaves the menu, and the hold-UP shortcut.
+With --ref, also runs key sequences on both images and requires identical frames on the stock
+tabs (use a build of the previous version, or one with MENU_TOOLS 0 for a full comparison)."""
+import hashlib
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from menusim import MenuSim  # noqa: E402
+
+ok = True
+
+
+def check(c, msg):
+    global ok
+    print(("ok   " if c else "FAIL ") + msg)
+    ok &= bool(c)
+
+
+def cfg(m, slot):
+    syms = {l.split()[1]: int(l.split()[0], 16) for l in open(m.path + ".syms")}
+    return m.s.call(syms["cfg_get"] | 1, slot)
+
+
+def title_of(m):
+    """which tab chip is active: x of the accent chip in the header row"""
+    fr = bytes(m.u.mem_read(m.frame, 1024 * 600 * 2))
+    y = 150
+    xs = [x for x in range(150, 600) if struct.unpack_from('<H', fr, (y * 1024 + x) * 2)[0] == 0x5E5F]
+    return min(xs) if xs else -1
+
+
+def main(path, ref=None):
+    MenuSim.path = path
+    # tabs: video -> Tools -> Setup -> leave
+    m = MenuSim(path, 0x100)
+    m.path = path
+    xs = [title_of(m)]
+    m.key("MODE"); xs.append(title_of(m))
+    m.key("MODE"); xs.append(title_of(m))
+    check(len(set(xs)) == 3 and xs == sorted(xs), f"3 tabs, chip moves right {xs}")
+    m.key("MODE")
+    check(m.exited and m.state()[2] == 0x100, "MODE on the last tab leaves to the video state")
+
+    # Tools: grid (row 1): OK opens, DOWN moves, OK applies; MODE cancels
+    m = MenuSim(path, 0x100); m.path = path
+    g0 = cfg(m, 1)
+    m.key("DOWN"); m.key("MODE"); m.key("DOWN"); m.key("OK"); m.key("DOWN"); m.key("OK")
+    check(cfg(m, 1) == (g0 + 1) % 3, f"Tools > Grid applied ({g0} -> {cfg(m, 1)})")
+    m.key("OK"); m.key("DOWN"); m.key("MODE")
+    check(cfg(m, 1) == (g0 + 1) % 3, "MODE closes the options without changing")
+    m.key("DOWN"); m.key("UP")
+    check(m.state()[1] == 0xFF and not m.exited, "back on the page")
+
+    # stock item through our page: Video > Date stamp (row 2) -> second option
+    m = MenuSim(path, 0x100); m.path = path
+    before = m.u.mem_read(0x193b6c, 0x60)
+    m.key("DOWN"); m.key("DOWN"); m.key("DOWN"); m.key("OK"); m.key("DOWN"); m.key("OK")
+    after = m.u.mem_read(0x193b6c, 0x60)
+    diff = [hex(i) for i in range(0x60) if before[i] != after[i]]
+    check(diff != [], f"stock Date stamp applied by the firmware (config bytes {diff})")
+
+    # hold-UP shortcut: menu_open_tools() before entering -> Tools tab first
+    s = MenuSim.__new__(MenuSim)
+    import screens
+    syms = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
+    m = MenuSim(path, 0x100, pre=lambda sim: sim.s.call(syms["menu_open_tools"] | 1))
+    m.path = path
+    m2 = MenuSim(path, 0x100); m2.key("MODE")
+    check(title_of(m) == title_of(m2), "hold UP opens on the Tools tab")
+
+    if ref:
+        seqs = {
+            'video': (0x100, ['DOWN', 'DOWN', 'DOWN', 'DOWN', 'UP', 'OK', 'DOWN', 'OK', 'DOWN', 'UP', 'OK', 'MODE']),
+            'photo': (0x101, ['DOWN'] * 9 + ['UP', 'UP', 'OK', 'DOWN', 'DOWN', 'OK']),
+            'playback': (0x102, ['DOWN', 'OK', 'DOWN', 'OK', 'DOWN', 'OK', 'DOWN', 'DOWN', 'OK', 'MODE']),
+        }
+        for name, (prev, keys) in seqs.items():
+            a, b = MenuSim(ref, prev), MenuSim(path, prev)
+            same = True
+            for k in keys:
+                a.key(k); b.key(k)
+                h = [hashlib.md5(bytes(x.u.mem_read(x.frame, 1024 * 600 * 2))).hexdigest() for x in (a, b)]
+                if h[0] != h[1]:
+                    same = False
+                    break
+            check(same, f"{name}: same frames as {os.path.basename(ref)}")
+    print("ALL OK" if ok else "FAILED")
+    return ok
+
+
+if __name__ == "__main__":
+    ref = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else None
+    sys.exit(0 if main(sys.argv[1], ref) else 1)

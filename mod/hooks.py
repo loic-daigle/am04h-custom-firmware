@@ -17,6 +17,29 @@ SYSTEM = [
     (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string
     (0x130e6, 0x154e0, "hk_dyn_text"),   # message box text (0x13064)
     (0x131e0, 0x154e0, "hk_dyn_text"),   # message box text (0x13130, connect to PC)
+    # our menu engine (menu.c): page drawing and the menu keys
+    (0x1bfe0, 0x1bf68, "hk_menu_enter"),
+    (0x1c356, 0x1b9e4, "hk_menu_ok"),
+    (0x1c1e4, 0x1bbe8, "hk_menu_move"),
+    (0x1c1aa, 0x1a0e0, "hk_menu_mode"),
+    (0x19ce8, 0x19b8c, "hk_menu_page"),
+    (0x19f5a, 0x19b8c, "hk_menu_page"),
+    (0x1a0c0, 0x19b8c, "hk_menu_page"),
+    (0x1a132, 0x19b8c, "hk_menu_page"),
+    (0x1a718, 0x19b8c, "hk_menu_page"),
+    (0x1ba74, 0x19b8c, "hk_menu_page"),
+    (0x1bc9c, 0x19b8c, "hk_menu_page"),
+    (0x1bcca, 0x19b8c, "hk_menu_page"),
+    (0x1bab0, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1baca, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1baf0, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bb14, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bb2e, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bb5c, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bb8c, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bb9e, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bbb8, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1bc5a, 0x19a7c, "hk_menu_pagedraw"),
     (0x1615e, 0x15564, "hk_pb_name"),
     (0x168f8, 0x8c88, "hk_hdmi_nofile_post"),  # HDMI playback with no file: black, not a blue panel     # playback: file name over the picture
     (0x12ae6, 0x15564, "hk_upg_text"),    # firmware update screen: texts
@@ -56,7 +79,7 @@ KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
            "features/features.c", "features/crosshair.c", "features/modmenu.c",
-           "features/freeze.c", "screens.c"]
+           "features/freeze.c", "screens.c", "menu.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

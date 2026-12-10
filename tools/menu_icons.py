@@ -284,7 +284,52 @@ def g_usb_charge(g):   # Lucide "battery-charging": battery + bolt
     g.line([(17.5, 9), (13.5, 16.5), (18.5, 16.5), (14.5, 24)])
 
 
+def g_crosshair(g):    # Lucide "crosshair"
+    g.circle((C, C), 8, 2)
+    for a, b in (((C, 5), (C, 10)), ((C, 22), (C, 27)), ((5, C), (10, C)), ((22, C), (27, C))):
+        g.line([a, b])
+
+
+def g_grid(g):         # Lucide "grid-3x3"
+    g.rrect((6, 6, 26, 26), 3, 2)
+    for v in (12.7, 19.3):
+        g.line([(v, 7), (v, 25)])
+        g.line([(7, v), (25, v)])
+
+
+def g_status(g):       # Lucide "layers": stacked overlays (status icons)
+    g.poly([(C, 6), (27, 11.5), (C, 17), (5, 11.5)], fill=False)
+    g.line([(C, 6), (27, 11.5), (C, 17), (5, 11.5), (C, 6)])
+    g.line([(5, 16.5), (C, 22), (27, 16.5)])
+    g.line([(5, 21.5), (C, 27), (27, 21.5)])
+
+
+def g_values(g):       # Lucide "list": rows with a value
+    for y in (10, 16, 22):
+        g.circle((7.5, y), 1.4, fill=True)
+        g.line([(12, y), (25, y)])
+
+
+def g_freeze(g):       # Lucide "snowflake"
+    for a in (0, 60, 120):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        g.line([(C - 10 * ca, C - 10 * sa), (C + 10 * ca, C + 10 * sa)])
+        for sgn in (1, -1):
+            ex, ey = C + sgn * 7 * ca, C + sgn * 7 * sa
+            for b in (a + 45, a - 45):
+                cb, sb = math.cos(math.radians(b)), math.sin(math.radians(b))
+                g.line([(ex, ey), (ex - sgn * 3.5 * cb, ey - sgn * 3.5 * sb)])
+
+
+def g_tools(g):        # Lucide "sliders-horizontal"
+    for y, k in ((9, 20), (16, 11), (23, 17)):
+        g.line([(5, y), (27, y)])
+        g.circle((k, y), 3, fill=True)
+
+
 MENU_GLYPHS = {
+    "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
+    "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,
@@ -319,6 +364,23 @@ def _centre_on_chip(g):
 def tab_setup():
     g = Glyph()
     g_setup(g)
+    _centre_on_chip(g)
+    return g.block(white_only=True)
+
+
+def tab_playback():
+    g = Glyph()
+    g.rrect((5, 7, 27, 25), 4, fill=True)               # screen
+    g.dw.polygon([(g.s(13), g.s(11.5)), (g.s(21.5), g.s(16)), (g.s(13), g.s(20.5))], fill=0)   # play cut-out
+    _centre_on_chip(g)
+    return g.block(white_only=True)
+
+
+def tab_tools():
+    g = Glyph()
+    for y, k in ((9, 20), (16, 11), (23, 17)):
+        g.line([(5, y), (27, y)], 2.6)
+        g.circle((k, y), 3.6, fill=True)
     _centre_on_chip(g)
     return g.block(white_only=True)
 

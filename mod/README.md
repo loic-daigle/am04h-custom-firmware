@@ -16,6 +16,7 @@ button press, and keep our own settings.
 | `src/sdk/system.c` | system hooks: frame present, key table, settings |
 | `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack) |
 | `src/features/` | features: `crosshair.c` (crosshair + grid), `keylog.c` (key HUD), `modmenu.c` (our own settings menu), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
+| `src/strings.c` | **text overrides**: change any stock UI text by its id (`docs/strings_en.txt`) |
 | `src/osd.c` | live-view status icons redrawn at full resolution (replaces `0x5D9C`) |
 | `hooks.py` | every hooked call site + the source list |
 | `make.py` | asset pack + compile + inject on top of a base image (scale read from `theme.h`) |

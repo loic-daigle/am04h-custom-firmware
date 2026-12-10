@@ -11,6 +11,8 @@
  *   X = (x - 388) * 2.5 + 112      Y = (y - 180) * 2.5
  */
 #include "theme.h"
+#include "features/mod.h"
+static int cfg_get_menu_values(void) { return cfg_get(CFG_MENUVAL) == 0; }
 
 /* ------------------------------------------------------------------ firmware */
 typedef struct {
@@ -38,6 +40,19 @@ static inline int TS(int v) { return (v * SC_NUM + SC_DEN - 1) / SC_DEN; }
 static int in_window(int x, int y)
 {
     return x >= UI_X0 - 8 && x < UI_X0 + 320 && y >= UI_Y0 - 8 && y < UI_Y0 + 240;
+}
+
+/* ------------------------------------------------------------------ strings (with our overrides) */
+const char *str_override(uint32_t lang, uint32_t id);
+static uint8_t *str_load(uint32_t lang, uint32_t id)      /* malloc'd, free with fw_free like stock */
+{
+    const char *o = str_override(lang, id);
+    if (!o) return fw_string_load(lang, id);
+    int n = 0;
+    while (o[n]) n++;
+    uint8_t *p = fw_malloc((uint32_t)n + 1);
+    if (p) for (int i = 0; i <= n; i++) p[i] = (uint8_t)o[i];
+    return p;
 }
 
 /* ------------------------------------------------------------------ drawing (SDK, canvas of the call) */
@@ -129,10 +144,16 @@ static int draw_sprite(const char *name, fw_desc_t *d)
 }
 
 /* ------------------------------------------------------------------ hooks */
+/* preloaded sprites (0x18D34 reads them once, then blits the buffers): draw ours instead */
+#define PRE_BACKGROUND (*(const uint16_t *const *)0x194238)   /* BACKGROUND.GPZP */
+#define PRE_SELECTBOX  (*(const uint16_t *const *)0x194230)   /* SELECTBOX_SUB.GPZP */
+
 void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
 {
     if (!in_window(d->x, d->y)) { fw_blit(canvas, px, d, mode); return; }
     cv = canvas;
+    if (px && px == PRE_BACKGROUND && draw_sprite("BACKGROUND.GPZP", d)) return;
+    if (px && px == PRE_SELECTBOX && draw_sprite("SELECTBOX_SUB.GPZP", d)) return;
     const uint8_t *data;
     const pent_t *e = asset_t((uint32_t)px, T_ICON2, &data);
     if (e) {
@@ -177,16 +198,51 @@ static int fallback_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
     return r;
 }
 
+/* value capture: while set, the item handler's "draw the current value" is recorded, not drawn */
+static int cap_on;
+static uint16_t cap_id, cap_lang;
+
 int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 {
+    if (cap_on) { cap_id = td->id; cap_lang = td->lang; return 0; }
     if (!in_window(td->x, td->y)) return fw_text(canvas, td, mode);
     cv = canvas;
     if (td->lang != 0 || !font_ok()) return fallback_text(canvas, td, mode);
-    uint8_t *s = fw_string_load(td->lang, td->id);
+    uint8_t *s = str_load(td->lang, td->id);
     if (!s) return -1;
     draw_text(s, TX(td->x), TY(td->y), map_color(td->color));
     fw_free(s);
     return 0;
+}
+
+/* Row labels of the main pages (0x19945 at 0x199FE). Draws the label, then asks the firmware's
+ * own settings handler 0x1B169(td, action 0) for the item's current value (it would draw the
+ * value string over the label: we capture its string id instead) and shows it right-aligned. */
+#define fw_item ((int (*)(void *td, uint32_t action, void *st))0x1b169)
+int hk_row_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
+{
+    int r = hk_text(canvas, td, mode);
+    if (cap_on || !in_window(td->x, td->y) || td->lang != 0 || !font_ok() || !cfg_get_menu_values()) return r;
+    fw_text_t t = *td;
+    uint8_t st[16] = {0};
+    cap_on = 1; cap_id = td->id;
+    fw_item(&t, 0, st);
+    cap_on = 0;
+    if (cap_id == td->id || cap_lang != 0) return r;  /* no value (or one in another script: Language) */
+    uint8_t *label = str_load(td->lang, td->id), *val = str_load(td->lang, cap_id);
+    if (label && val) {
+        cv = canvas;
+        if (text_width(val) > TS(100))             /* "1080FHD 1920X1080" -> "1080FHD" */
+            for (uint8_t *q = val; *q; q++)
+                if (*q == ' ') { *q = 0; break; }
+        int xr = TX(397 + 296) - TS(9), w = text_width(val);   /* inside the selection pill (x 397, w 296) */
+        int lx = TX(td->x) + text_width(label);
+        if (xr - w > lx + TS(8))                    /* only if it does not touch the label */
+            draw_text(val, xr - w, TY(td->y), td->color == 0x001F ? C_SELTXT : C_DIM);
+    }
+    if (label) fw_free(label);
+    if (val) fw_free(val);
+    return r;
 }
 
 int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
@@ -203,7 +259,7 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
 int hk_measure(fw_text_t *td, uint16_t *wh)
 {
     if (td->lang != 0 || !font_ok()) return fw_measure(td, wh);
-    uint8_t *s = fw_string_load(td->lang, td->id);
+    uint8_t *s = str_load(td->lang, td->id);
     if (!s) return -1;
     int w = text_width(s);
     fw_free(s);

@@ -13,12 +13,15 @@ SYSTEM = [
     (0x82d6, 0x7e38, "hk_stamp"),      # 0x81BC: date / time stamp
 ]
 
+OVERRIDE = {0x199fe: "hk_row_text"}   # row labels of the main pages: label + current value
+
+
 def sites():
-    return sorted(hooks_b.sites() + SYSTEM)
+    return sorted([(a, o, OVERRIDE.get(a, h)) for a, o, h in hooks_b.sites()] + SYSTEM)
 
 KEEP = ["cfg_set"]   # used by tests / future features
 
-SOURCES = ["ui_menu.c", "osd.c", "sdk/gfx.c", "sdk/assets.c", "sdk/system.c",
+SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
            "features/features.c", "features/crosshair.c", "features/keylog.c", "features/modmenu.c"]
 
 if __name__ == "__main__":

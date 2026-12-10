@@ -16,6 +16,7 @@ static const item_t items[] = {
     {"Crosshair", CFG_CROSS, 4, v_cross},
     {"Grid", CFG_GRID, 3, v_grid},
     {"Status icons", CFG_OSD, 3, v_osd},
+    {"Values in menus", CFG_MENUVAL, 2, v_onoff},
     {"Key display", CFG_KEYHUD, 2, v_onoff},
 };
 #define N_ITEMS (int)(sizeof(items) / sizeof(items[0]))

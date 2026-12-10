@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
-PAGE_FN = {0x100: 0x18ce9, 0x101: 0x18cfd, 0x102: 0x18d11}
+PAGE_FN = {0x100: 0x18ce9, 0x101: 0x18cfd, 0x102: 0x18d11, 0x103: 0x18d25}
 
 
 def frame(s, n, fallback=None):
@@ -29,6 +29,8 @@ def run_all(path):
     def page(tab, sel):
         s = screens.boot(path)
         st = s.alloc(64, bytes([sel] + [0] * 63))
+        for t, fn in enumerate(PAGE_FN.values()):       # per-tab table setters (set at boot on the device)
+            s.u.mem_write(0x16a664 + 0x24 + 4 * t, struct.pack("<I", fn))
         s.call(0x19c69, tab, 0, st, max_insn=300_000_000)
         s.call(PAGE_FN[tab])
         s.u.mem_write(0x16a677, b"\0")
@@ -55,7 +57,7 @@ def run_all(path):
         return s, frame(s, n, struct.unpack("<I", s.read(0x16a670, 4))[0])
 
     jobs = [("USB", lambda: usb(1))]
-    for tab, name in ((0x100, "Video"), (0x101, "Photo"), (0x102, "Playback")):
+    for tab, name in ((0x100, "Video"), (0x101, "Photo"), (0x102, "Playback"), (0x103, "Setup")):
         for sel in (0, 1, 2):
             jobs.append((f"{name} sel{sel}", lambda t=tab, sl=sel: page(t, sl)))
     jobs += [("Sub-menu", lambda: other(0x1a209, (0x100, 0))),

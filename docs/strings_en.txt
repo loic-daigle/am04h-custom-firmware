@@ -1,0 +1,260 @@
+0	English
+1	Video
+2	Still
+3	Playback
+4	Setup
+5	Resolution
+6	Exposure Compensation
+7	Date Tag
+8	LDW
+9	1080FHD 1920X1080
+10	720P 1280X720
+11	WVGA 848X480
+12	VGA 640X480
+13	QVGA 320X240
+14	Off
+15	1 mins
+16	2 mins
+17	3 mins
+18	5 mins
+19	10 mins
+20	+2.0
+21	+5/3
+22	+4/3
+23	+1.0
+24	+2/3
+25	+1/3
+26	+0.0
+27	-1/3
+28	-2/3
+29	-1.0
+30	-4/3
+31	-5/3
+32	-2.0
+33	Off
+34	On
+35	Off
+36	2G
+37	4G
+38	8G
+39	On/Off
+40	Car type
+41	Sensitivity
+42	Area Choice
+43	Start Speed
+44	On\Off Sound 
+45	Sedan Car
+46	Commercial Vehicles
+47	Truck
+48	Low
+49	High
+50	Unlimited
+51	China
+52	Taiwan
+53	Hi-speed start
+54	Low-speed start
+55	Lowlow-speed start
+56	Resolution
+57	Burst Shooting
+58	Image Quality
+59	Sharpness
+60	ISO
+61	Exposure Compensation
+62	Date Tag
+63	2S Timer
+64	5S Timer
+65	10S Timer
+66	16M 4608X3456
+67	12M 4032X3024
+68	10M 3648X2736
+69	8M 3264X2448
+70	5M 2592X1944
+71	3M 2048X1536
+72	2MHD 1920X1080
+73	1.3M 1280x960
+74	VGA 640X480
+75	High Quality
+76	Standard
+77	Economic
+78	Intensive
+79	Standard
+80	Soft
+81	Auto
+82	Sunlight
+83	Overcast
+84	Tungsten lamp
+85	Fluorescent lamp
+86	Auto
+87	100
+88	200
+89	400
+90	Off
+91	Date
+92	Date/Time
+93	Delete
+94	Protection
+95	Delete Current
+96	Delete All
+97	Cancel
+98	Confirm
+99	Lock Current
+100	Unlock Current
+101	Lock All
+102	Unlock All
+103	Off
+104	2 sec
+105	5 sec
+106	8 sec
+107	Date/Time
+108	Automatic shut-down
+109	Screen Protection
+110	Language Settings
+111	Light Source Frequency
+112	Line Assist
+113	Formatting
+114	Default Setting
+115	Version
+116	Shut
+117	1 mins
+118	3 mins
+119	Shut
+120	3 mins
+121	5 mins
+122	10 mins
+123	Off
+124	10 Seconds
+125	20 Seconds
+126	30 Seconds
+127	NTSC
+128	PAL
+129	50Hz
+130	60Hz
+131	Return menu setting
+132	to defaults
+133	SD Card
+134	All data will be
+135	deleted
+136	PLEASE INSERT SD CARD
+137	No Card
+138	Mass Storage
+139	PC Camera
+140	Charging mode
+141	No File
+142	battery Low
+143	0
+144	1
+145	2
+146	3
+147	4
+148	5
+149	6
+150	7
+151	8
+152	9
+153	SD Card FULL
+154	Hold on
+155	Protected!
+156	USB
+157	SDC Error/Please format
+158	
+159	
+160	
+161	
+162	
+163	
+164	
+165	
+166	
+167	
+168	
+169	
+170	
+171	
+172	
+173	
+174	
+175	
+176	
+177	
+178	
+179	
+180	
+181	
+182	
+183	
+184	
+185	
+186	
+187	
+188	
+189	
+190	
+191	
+192	
+193	
+194	
+195	
+196	
+197	
+198	
+199	
+200	
+201	
+202	
+203	
+204	
+205	
+206	
+207	
+208	
+209	
+210	
+211	
+212	
+213	
+214	
+215	
+216	
+217	
+218	
+219	
+220	
+221	
+222	
+223	
+224	
+225	
+226	
+227	
+228	
+229	
+230	
+231	
+232	
+233	
+234	
+235	
+236	
+237	
+238	
+239	%
+240	&
+241	
+242	+
+243	
+244	
+245	#
+246	,
+247	-
+248	
+249	.
+250	.
+251	.
+252	.
+253	.
+254	.
+255	.
+256	2
+257	2
+258	2
+259	2

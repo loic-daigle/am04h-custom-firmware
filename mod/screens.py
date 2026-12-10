@@ -8,6 +8,7 @@ def boot(path):
     s.u.mem_write(0x193b6c, struct.pack('<I', 1))            # language: English
     bufs = [s.canvas(0x4208) for _ in range(4)]               # frame-buffer pool (live image stand-in)
     s.u.mem_write(0x169DEC, struct.pack('<5I', *bufs, 0))
+    s.u.mem_write(0x16a66c, struct.pack('<I', s.canvas(0x4208)))   # menu background frame (frozen live image)
     return s
 
 def setting_page(path, tab=0x102, sel=0, page_fn=0x18cfd):

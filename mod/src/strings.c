@@ -8,6 +8,7 @@ typedef struct { uint16_t id; const char *text; } str_t;
 static const str_t overrides[] = {
     {6,   "Exposure"},              /* Exposure Compensation */
     {61,  "Exposure"},
+    {75,  "High"},                  /* image quality: High Quality / Standard / Economy */
     {78,  "Strong"},                /* sharpness: Intensive / Standard / Soft */
     {79,  "Normal"},
     {84,  "Tungsten"},              /* Tungsten lamp */

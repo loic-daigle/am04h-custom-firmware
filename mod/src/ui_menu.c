@@ -109,6 +109,24 @@ static void scratch_present(int x, int y, int w, int h)
     }
 }
 
+/* ------------------------------------------------------------------ our layout of the pages
+ * The firmware gives old (320x240) coordinates; rows and the footer are placed by role instead:
+ *  - the 4 rows are spread evenly between the header card and the footer, with the same gap
+ *    above the first pill, between pills and below the last one;
+ *  - row icons and labels are centred on their pill, footer icons and text on the footer band. */
+#define HDR_BOTTOM (TY(190) + TS(39))        /* header card: y 190, 39 high */
+#define FTR_TOP    TY(381)                   /* footer band: 381 .. 415 */
+#define FTR_MID    ((TY(381) + TY(415)) / 2)
+#define PILL_H     TS(31)
+static int row_k(int y) { return (y >= 230 && y < 390) ? (y - 230) / 40 : -1; }   /* stock: pitch 40 from 230 */
+static int row_top(int k)
+{
+    int g = (FTR_TOP - HDR_BOTTOM - 4 * PILL_H) / 5;
+    return HDR_BOTTOM + g + k * (PILL_H + g);
+}
+/* draw_text puts the caps' centre at Ycell + 11*SC/2: the Ycell that centres them on mid */
+static int ycell_for(int mid) { return mid - 11 * SC_NUM / (2 * SC_DEN); }
+
 /* ------------------------------------------------------------------ sprites in code */
 static int streq(const char *a, const char *b)
 {
@@ -128,7 +146,11 @@ static int draw_sprite(const char *name, fw_desc_t *d)
         fill(OX, TY(381), TS(320), TS(16), C_CARD);
         return 1;
     }
-    if (streq(name, "SELECTBAR_LONG.GPZP")) { rrect(X, Y, W, TS(31), R(20), C_ACCENT); return 1; }
+    if (streq(name, "SELECTBAR_LONG.GPZP")) {
+        if (row_k(d->y) >= 0) Y = row_top(row_k(d->y));
+        rrect(X, Y, W, PILL_H, R(20), C_ACCENT);
+        return 1;
+    }
     if (streq(name, "SELECTBAR_MIDD.GPZP")) { rrect(X, Y, W, TS(22), R(20), C_ACCENT); return 1; }
     if (streq(name, "TOPBAR.GPZP")) {
         rrect_outline(X + TS(3), Y + TS(7), TS(45), TS(25), R(20), R(5), C_ACCENT, C_TINT);
@@ -159,6 +181,8 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
     if (e) {
         /* icons keep their old position; the hi-res art is centred on the scaled 32x32 box */
         int X = TX(d->x) + (TS(d->w) - e->w) / 2, Y = TY(d->y) + (TS(d->h) - e->h) / 2;
+        if (d->x == 402 && row_k(d->y) >= 0) Y = row_top(row_k(d->y)) + (PILL_H - e->h) / 2;  /* row icon */
+        else if (d->y >= 381) Y = FTR_MID - e->h / 2;                                          /* footer */
         if (mode == 3) g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);   /* active tab: glyph on its tile */
         else g_icon2w(cv, e, data, X, Y, mode == 2 ? C_SELTXT : C_TEXT); /* rows: glyph only, dark on the pill */
         return;
@@ -201,6 +225,7 @@ static int fallback_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 /* value capture: while set, the item handler's "draw the current value" is recorded, not drawn */
 static int cap_on;
 static uint16_t cap_id, cap_lang;
+static int ycell_ovr = -1;            /* set by hk_row_text: where the label goes */
 
 int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 {
@@ -210,7 +235,7 @@ int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
     if (td->lang != 0 || !font_ok()) return fallback_text(canvas, td, mode);
     uint8_t *s = str_load(td->lang, td->id);
     if (!s) return -1;
-    draw_text(s, TX(td->x), TY(td->y), map_color(td->color));
+    draw_text(s, TX(td->x), ycell_ovr >= 0 ? ycell_ovr : TY(td->y), map_color(td->color));
     fw_free(s);
     return 0;
 }
@@ -221,7 +246,10 @@ int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 #define fw_item ((int (*)(void *td, uint32_t action, void *st))0x1b169)
 int hk_row_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 {
+    int k = row_k(td->y), yc = k >= 0 ? ycell_for(row_top(k) + PILL_H / 2) : TY(td->y);
+    if (k >= 0 && !cap_on) ycell_ovr = yc;
     int r = hk_text(canvas, td, mode);
+    ycell_ovr = -1;
     if (cap_on || !in_window(td->x, td->y) || td->lang != 0 || !font_ok() || !cfg_get_menu_values()) return r;
     fw_text_t t = *td;
     uint8_t st[16] = {0};
@@ -238,7 +266,7 @@ int hk_row_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
         int xr = TX(397 + 296) - TS(9), w = text_width(val);   /* inside the selection pill (x 397, w 296) */
         int lx = TX(td->x) + text_width(label);
         if (xr - w > lx + TS(8))                    /* only if it does not touch the label */
-            draw_text(val, xr - w, TY(td->y), td->color == 0x001F ? C_SELTXT : C_DIM);
+            draw_text(val, xr - w, yc, td->color == 0x001F ? C_SELTXT : C_DIM);
     }
     if (label) fw_free(label);
     if (val) fw_free(val);
@@ -249,9 +277,9 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
 {
     if (!in_window(td->x, td->y) || !font_ok()) return fw_text2(canvas, td, mode);
     cv = canvas;
-    /* footer page number: the firmware puts it ~5 px above the footer icons' centre */
-    int dy = td->y >= UI_Y0 + 190 ? TS(5) : 0;
-    draw_text((const uint8_t *)td->str, TX(td->x), TY(td->y) + dy, map_color(td->color));
+    /* footer page number: centred on the footer band like the footer icons */
+    int yc = td->y >= 370 ? ycell_for(FTR_MID) : TY(td->y);
+    draw_text((const uint8_t *)td->str, TX(td->x), yc, map_color(td->color));
     return 0;
 }
 

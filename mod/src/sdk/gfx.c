@@ -44,9 +44,9 @@ static uint32_t isqrt(uint32_t v);
 
 /* coverage of a quarter disc of radius r (r*r bytes, 0..255), cached: the same radii are drawn
  * every frame */
-#define CC_N 8
+#define CC_N 12
 #define CC_MAX 40
-static struct { int r; uint8_t cov[CC_MAX * CC_MAX]; } cc[CC_N];
+static struct { int r; uint8_t *cov; } cc[CC_N];     /* tables on the heap: the cave is small */
 static int cc_next;
 
 static const uint8_t *corner(int r)
@@ -54,6 +54,8 @@ static const uint8_t *corner(int r)
     for (int k = 0; k < CC_N; k++) if (cc[k].r == r) return cc[k].cov;
     int k = cc_next++ % CC_N;
     cc[k].r = 0;
+    if (!cc[k].cov) cc[k].cov = fw_malloc(CC_MAX * CC_MAX);
+    if (!cc[k].cov) return 0;
     int S = 256, R = r * S;                           /* 1/256 px; corner centre at (r, r) */
     for (int j = 0; j < r; j++)
         for (int i = 0; i < r; i++) {
@@ -78,6 +80,7 @@ void g_rrect(uint16_t *fb, int x, int y, int w, int h, int r, uint16_t c, int a)
     g_fill(fb, x + w - r, y + r, r, h - 2 * r, c, a);
     if (!r) return;
     const uint8_t *cv = corner(r);
+    if (!cv) return;
     for (int j = 0; j < r; j++)
         for (int i = 0; i < r; i++) {
             int cov = cv[j * r + i];

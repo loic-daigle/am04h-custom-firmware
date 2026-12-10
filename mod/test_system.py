@@ -12,7 +12,7 @@ Fails (exit 1) on any emulation error or failed check."""
 import sys, struct, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from screens import boot
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2
 from PIL import Image
 
 KTAB = 0x16a38c
@@ -157,6 +157,30 @@ def main(path, out):
                  struct.unpack_from('<H', shot5, (y * W + x) * 2)[0] < 0x1000)
     check(bat > 150, f"hi-res battery icon drawn ({bat} icon px)")
     u.mem_write(0x169d48 + 0x82, b"\x00")
+
+    # freeze: real copy path (camera buffer -> display frame from the pool); DMA copy stubbed
+    def dma(uc):
+        src, dst, n = (uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2))
+        uc.mem_write(dst, bytes(uc.mem_read(src, n)))
+        return 0
+    s.stub(0x2b348, dma)
+    u.mem_write(0x169dd8, struct.pack('<5I', 0, 0, 0, 0, 0))     # camera buffer is not a display frame
+    cam = fr                                                      # reuse: now just a camera buffer
+    def cam_show(fill):
+        u.mem_write(cam, struct.pack('<H', fill) * (W * H))
+        n = len(queued)
+        s.call(0x81bd, cam, 2, max_insn=300_000_000)
+        f = queued[-1][1]
+        return struct.unpack_from('<H', bytes(u.mem_read(f + (100 * W + 300) * 2, 2)))[0]
+    u.mem_write(0x169d48 + 0x82, b"\x00")
+    check(cam_show(0x1234) == 0x1234, "camera frame copied to the display frame")
+    m = key(5, 40)
+    check(m == [], "hold DOWN swallowed (freeze)")
+    a = cam_show(0x1111); b = cam_show(0x2222)
+    check(a == 0x1111 and b == 0x1111, f"frozen picture kept ({a:#x}, {b:#x})")
+    key(5, 40)
+    c = cam_show(0x3333)
+    check(c == 0x3333, f"unfrozen ({c:#x})")
 
     # picture: frame 1 (crosshair) and frame 2 (HUD) side by side, halves
     def png(b):

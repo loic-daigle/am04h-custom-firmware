@@ -9,6 +9,7 @@ SYSTEM = [
     (0x7d90, 0x6cf8, "hk_present"),    # 0x7D0D: same for HDMI output (1024-wide frames, scaled by hardware)
     (0xfb72, 0xfa50, "hk_keymode"),    # key table set up (boot)
     (0x109ce, 0xfa50, "hk_keymode"),   # key table switched (mode change)
+    (0x820c, 0x2b348, "hk_copy"),      # 0x81BC: camera frame -> display frame (freeze)
     (0x82e4, 0x5d9c, "hk_osd"),        # 0x81BC: live-view status icons
     (0x82c2, 0x73d4, "hk_timer"),      # 0x81BC: recording timer
     (0x82d6, 0x7e38, "hk_stamp"),      # 0x81BC: date / time stamp
@@ -23,7 +24,8 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/keylog.c", "features/modmenu.c"]
+           "features/features.c", "features/crosshair.c", "features/keylog.c", "features/modmenu.c",
+           "features/freeze.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

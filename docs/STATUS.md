@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v14)
+## Ours today (v15)
 
 | Area | State |
 |---|---|
@@ -20,7 +20,8 @@ nothing to add.
 | Menu texts | override table (`src/strings.c`): "Shut" → "Off", shorter names… |
 | Live view status icons | battery, charging, SD, mode, record, play/pause, timers, lock, volume, OK pills: hi-res; others stock |
 | Recording timer, date stamp | our font on a pill, in the user's date format |
-| Overlays | crosshair (4 styles), grid (thirds / fine) |
+| Overlays | crosshair (4 styles), grid (thirds / fine), stock Line Assist as AA lines; also on HDMI |
+| Freeze | hold DOWN in live view: the picture freezes (icons/timer stay live), hold again to resume |
 | Mod settings menu | hold UP in live view; values saved with the firmware's config at power off |
 | Key HUD | debug: shows the key index and hold time of every press |
 

@@ -7,6 +7,7 @@ whole UI at the panel's full resolution and adds features:
 * menus at 1.5× with anti-aliased shapes, icons and font, and each setting's current value
 * live view: hi-res status icons, recording timer and date stamp; crosshair and grid overlays
 * our own **Mod settings** menu (hold UP in live view), settings kept across power off
+* freeze the live picture (hold DOWN)
 * an SDK, a theme file, text overrides and a PC preview of every screen, so changes are easy
 
 See [`mod/README.md`](mod/README.md) for the code and [`docs/STATUS.md`](docs/STATUS.md) for where things stand.
@@ -29,12 +30,12 @@ See [`mod/README.md`](mod/README.md) for the code and [`docs/STATUS.md`](docs/ST
 
 | Path | What |
 |---|---|
-| `firmware/FW_v14_full.bin` | **v14**: current build (our code, see `mod/`). Full 2 MB image, for flashrom |
+| `firmware/FW_v15_full.bin` | **v15**: current build (our code, see `mod/`). Full 2 MB image, for flashrom |
 | `firmware/FW_v7e_full.bin` | v7e: stock-size menus (graphics only) |
 | `firmware/gp_cardvr_upgrade.bin` | Same firmware for the SD-card updater (first 0x1A7000 bytes) |
 | `firmware/stock_dump.bin` | Original flash dump (restore) |
 | `firmware/CALIB_full.bin` | Calibration build: grid background and coloured sprites, used to measure the layout |
-| `build.py` | Rebuilds `FW_full.bin` from a stock dump (reproduces `FW_v14_full.bin` byte for byte) |
+| `build.py` | Rebuilds `FW_full.bin` from a stock dump (reproduces `FW_v15_full.bin` byte for byte) |
 | `tools/` | Firmware tools (see below) |
 | `flash/layout.txt` | flashrom layout with one region per resource |
 | `arduino/` | Arduino Uno SPI programmer: serprog sketch, frser-duino hex, status-register clearer |

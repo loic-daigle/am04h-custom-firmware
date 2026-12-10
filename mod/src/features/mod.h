@@ -9,6 +9,7 @@ enum {
     CFG_KEYHUD = 2,     /* 0 on, 1 off */
     CFG_OSD = 3,        /* live-view status icons: 0 hi-res, 1 stock, 2 hidden */
     CFG_MENUVAL = 4,    /* stock menus show each item's current value: 0 on, 1 off */
+    CFG_FREEZE = 5,     /* hold DOWN freezes the live picture: 0 on, 1 off */
 };
 
 /* ADC key index -> role. GUESSED from the stock handlers (0xF1BD = menu key, 0xF301 = record/OK,
@@ -23,3 +24,4 @@ enum {
 #define HOLD 40          /* scan ticks: the key scanner calls the handler once at 40 while held */
 
 int modmenu_open(void);
+int freeze_active(void);

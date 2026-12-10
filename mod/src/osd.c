@@ -41,9 +41,11 @@ void hk_osd(uint16_t *fb)
     int mode = cfg_get(CFG_OSD);
     if (mode == 1) { fw_osd_draw(fb); return; }
     if (mode == 2) return;
+    int assist = 0;
     for (int i = 0; i < N_SLOTS; i++) {
         if (!(OSD_BITS[i >> 5] & (1u << (i & 31)))) continue;
         if (i == 10) continue;                  /* record dot: shown in the timer pill instead */
+        if (i >= 24 && i <= 27) { assist = 1; continue; }   /* Line Assist: 4 line images -> AA lines */
         const fw_desc_t *d = &OSD_DESC[i];
         const uint16_t *img = OSD_IMG[i];
         if (!d->h || !d->w || !img) continue;
@@ -54,6 +56,12 @@ void hk_osd(uint16_t *fb)
             continue;
         }
         stock_slot(fb, d, img);
+    }
+    if (assist) {                               /* stock Line Assist: centre lines across the frame */
+        g_vline16(fb, FB_W / 2 * 16, 0, FB_H - 1, 48, C_HALO, A_HALO - 2);
+        g_hline16(fb, 0, FB_W - 1, FB_H / 2 * 16, 48, C_HALO, A_HALO - 2);
+        g_vline16(fb, FB_W / 2 * 16, 0, FB_H - 1, 20, C_LINE, 10);
+        g_hline16(fb, 0, FB_W - 1, FB_H / 2 * 16, 20, C_LINE, 10);
     }
 }
 

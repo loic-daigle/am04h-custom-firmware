@@ -6,6 +6,7 @@ import hooks_b
 
 SYSTEM = [
     (0x8278, 0x6cf8, "hk_present"),    # 0x81BC: queue the finished LCD frame for display
+    (0x7d90, 0x6cf8, "hk_present"),    # 0x7D0D: same for HDMI output (1024-wide frames, scaled by hardware)
     (0xfb72, 0xfa50, "hk_keymode"),    # key table set up (boot)
     (0x109ce, 0xfa50, "hk_keymode"),   # key table switched (mode change)
     (0x82e4, 0x5d9c, "hk_osd"),        # 0x81BC: live-view status icons

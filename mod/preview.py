@@ -33,7 +33,8 @@ def main():
         Live.image(lv.show(frames)).save(p)
         shots.append((name, p))
 
-    live("Live view", lambda lv: lv.icons(4, 5, 16))
+    live("Live view", lambda lv: (lv.icons(4, 5, 16), lv.badges(0x18029, 0x181c1)))
+    live("Live video", lambda lv: (lv.icons(4, 6, 16), lv.badges(0x1e125)))
     live("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1)))
     live("Stock status icons", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1), lv.cfg(CFG_OSD, 1)))
     live("Crosshair large + thirds", lambda lv: (lv.icons(4, 5, 16), lv.cfg(CFG_CROSS, 2), lv.cfg(CFG_GRID, 1)))

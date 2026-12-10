@@ -1,34 +1,19 @@
-/* Menu skin - high-resolution menus (was phase B, ui_b.c).
+/* Menu skin - the stock menus redrawn at full resolution (UI_SCALE, theme.h).
  *
- * Same hooks as phase A (menu call sites of blit / blit_named / text / text_raw, plus measure),
- * but known elements are redrawn at full resolution:
+ * Hooks on the menu module's call sites of blit / blit_named / text / text_raw / measure:
  *   - sprites (background, bars, chips, cards) are drawn as anti-aliased shapes in code
- *   - icons come from the asset pack (80x80, 4-bit coverage, white glyph + black tile layers)
- *   - text uses an anti-aliased font from the asset pack
- * Anything unknown falls back to phase A (original pixels, scaled 2.5x).
+ *   - icons come from the asset pack (white glyph + dark tile layers, 8-bit coverage)
+ *   - text uses the anti-aliased font from the asset pack
+ *   - rows, sub-menus, footer, header tabs and the date editor are laid out by role (below)
+ * Anything unknown falls back to the original pixels, scaled (audit rule R6 reports it).
  *
- * Layout: the stock 320x240 window at (388,180) maps to an 800x600 area at (112,0):
- *   X = (x - 388) * 2.5 + 112      Y = (y - 180) * 2.5
+ * Coordinates: the stock 320x240 window at (388,180) is scaled around the screen centre:
+ *   X = (x - 388) * SC + OX      Y = (y - 180) * SC + OY
  */
 #include "theme.h"
+#include "fwui.h"
 #include "features/mod.h"
 static int cfg_get_menu_values(void) { return cfg_get(CFG_MENUVAL) == 0; }
-
-/* ------------------------------------------------------------------ firmware */
-typedef struct {
-    uint16_t color, font, x, y, stride, clip_h, lang, id;
-    uint32_t row0;
-} fw_text_t;
-_Static_assert(sizeof(fw_text_t) == 20, "fw_text_t");
-typedef struct {
-    uint16_t color, font, x, y, stride, clip_h;
-    const char *str;
-} fw_text2_t;
-
-#define fw_text        ((int (*)(uint16_t *, fw_text_t *, uint32_t))0x154e1)
-#define fw_text2       ((int (*)(uint16_t *, fw_text2_t *, uint32_t))0x15565)
-#define fw_measure     ((int (*)(fw_text_t *, uint16_t *))0x14b95)
-#define fw_string_load ((uint8_t *(*)(uint32_t lang, uint32_t id))0x14a59)
 
 /* ------------------------------------------------------------------ transform */
 #define OX ((CANVAS_W - 320 * SC_NUM / SC_DEN) / 2)

@@ -218,6 +218,8 @@ def scenarios():
     out.append(("Insert SD", menu(0x100, 0, 0x193b5, ())))
     out.append(("USB", "usb"))
     for name, setup in [("Live", lambda lv: lv.icons(4, 5, 16)),
+                        ("Live video badges", lambda lv: (lv.icons(4, 6, 16), lv.badges(0x1e125))),
+                        ("Live photo badges", lambda lv: (lv.icons(4, 5, 16), lv.badges(0x18029, 0x181c1))),
                         ("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1))),
                         ("Live grid + large crosshair", lambda lv: (lv.icons(4, 5, 16), lv.cfg(0, 2), lv.cfg(1, 1))),
                         ("Live freeze", "freeze")] + \

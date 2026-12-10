@@ -87,6 +87,16 @@ class Live:
         self.u.mem_write(0x169d48 + 0x11c, struct.pack('<I', mode))
         self.u.mem_write(0x193b6c + 0x35, bytes([fmt]))
 
+    def badges(self, *makers):
+        """Run the firmware's text badge makers (0x1E125 video resolution, 0x18029 photo
+        resolution, 0x181C1 photo count) and register them like the display task does."""
+        n = len(self.s.posted)
+        for fn in makers:
+            self.s.call(fn | 1, 0, max_insn=50_000_000)
+        for a, rec in self.s.posted[n:]:
+            if a == 0x53000000:
+                self.s.call(0x6b35, rec)
+
     def key(self, i, dur=3):
         """Press key i (dur < 40) or hold it (dur = 40), through the wrapped firmware handler."""
         n = len(self.sent)

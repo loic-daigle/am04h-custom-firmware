@@ -9,6 +9,7 @@
  * so the layout keeps its shape. Unknown images are drawn exactly like the stock code.
  * Setting CFG_OSD: 0 hi-res, 1 stock, 2 hidden. */
 #include "features/mod.h"
+#include "fwui.h"
 
 #define fw_osd_draw ((void (*)(uint16_t *fb))0x5d9d)
 #define OSD_DESC ((const fw_desc_t *)0x120064)
@@ -132,4 +133,99 @@ void hk_stamp(uint16_t *fb)
     p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]); *p++ = ':'; p = two(p, tm[0]);
     int asc = font_ascent();
     pill_text(fb, s, 16, FB_H - 16 - asc * 2, 0);
+}
+
+
+/* ------------------------------------------------------------------ text badges
+ * The state tasks show texts on the live view (resolution, playback speed, counters...) as
+ * "string images": 0x13260 / 0x132C0 malloc a w*h buffer, fill it with the key colour, draw the
+ * text into it with the stock font (0x154E0 by string id at 0x13296, 0x15564 raw at 0x132F4)
+ * and register it (message 0x53000000) in one of 5 records at 0x169D78
+ * {u8 used; u16 w, h; u16 *img; u16 x, y} that 0x5FEC (called at 0x82EA) blits on every frame.
+ * We remember which text went into which buffer, and draw the records ourselves: the same
+ * text in our font on a dark pill, placed like the status icons. Unknown buffers: stock pixels. */
+#define fw_dyn_draw ((void (*)(uint16_t *fb))0x5fed)
+#define DYN ((volatile uint8_t *)0x169d78)
+#define N_DYN 5
+const char *str_override(uint32_t lang, uint32_t id);
+
+typedef struct { const void *buf; uint16_t color; char s[24]; } dyntext_t;
+static dyntext_t dyn[8];
+static int dyn_next;
+
+static void dyn_remember(const void *buf, const char *s, uint16_t color)
+{
+    dyntext_t *d = 0;
+    for (int i = 0; i < 8; i++) if (dyn[i].buf == buf) d = &dyn[i];
+    if (!d) d = &dyn[dyn_next++ & 7];
+    d->buf = 0;                                     /* not usable while it changes */
+    int n = 0;
+    for (; s[n] && n < 23; n++) d->s[n] = (char)((uint8_t)s[n] < 128 ? s[n] : '?');
+    d->s[n] = 0;
+    d->color = color;
+    d->buf = buf;
+}
+
+int hk_dyn_text(uint16_t *buf, fw_text_t *td, uint32_t mode)          /* 0x13296: text by id */
+{
+    const char *o = str_override(td->lang, td->id);
+    if (o) dyn_remember(buf, o, td->color);
+    else if (td->lang == 0) {
+        uint8_t *p = fw_string_load(td->lang, td->id);
+        if (p) { dyn_remember(buf, (const char *)p, td->color); fw_free(p); }
+    }
+    return fw_text(buf, td, mode);
+}
+
+int hk_dyn_text2(uint16_t *buf, fw_text2_t *td, uint32_t mode)        /* 0x132F4: raw string */
+{
+    if (td->str) dyn_remember(buf, td->str, td->color);
+    return fw_text2(buf, td, mode);
+}
+
+static const dyntext_t *dyn_find(const void *buf)
+{
+    for (int i = 0; i < 8; i++) if (dyn[i].buf && dyn[i].buf == buf) return &dyn[i];
+    return 0;
+}
+
+void hk_dynosd(uint16_t *fb)
+{
+    int mode = cfg_get(CFG_OSD);
+    if (mode == 1 || !font_ok()) { fw_dyn_draw(fb); return; }
+    if (mode == 2) return;
+    int asc = font_ascent(), h = asc * 2;
+    int used[N_DYN][2], nu = 0;                     /* placed pills (x, y): keep them apart */
+    for (int i = 0; i < N_DYN; i++) {
+        volatile uint8_t *r = DYN + 16 * i;
+        if (!r[0]) continue;
+        int w = *(volatile uint16_t *)(r + 2), hh = *(volatile uint16_t *)(r + 4);
+        const uint16_t *img = *(const uint16_t *const volatile *)(r + 8);
+        int x = *(volatile uint16_t *)(r + 0xc), y = *(volatile uint16_t *)(r + 0xe);
+        const dyntext_t *t = dyn_find(img);
+        if (t && t->s[0]) {
+            int tw = g_text_tab(fb, t->s, 0, 0, 0, 0), pw = tw + asc * 2;
+            int c = x + w / 2, px;
+            if (c > FB_W * 2 / 3) px = FB_W - 16 - pw;              /* right column */
+            else if (c < FB_W / 3) px = 16;                         /* left column */
+            else px = place(x, w, pw, FB_W);
+            int py = place(y, hh, h, FB_H);
+            if (py < 12) py = 12;
+            for (int k = 0; k < nu; k++)                            /* below a pill it would touch */
+                if (py < used[k][1] + h + 6 && py + h + 6 > used[k][1] && (px < FB_W / 2) == (used[k][0] < FB_W / 2))
+                    py = used[k][1] + h + 6;
+            used[nu][0] = px; used[nu][1] = py; nu++;
+            g_rrect(fb, px, py, pw, h, h / 2, C_BG, 11);
+            g_text_tab(fb, t->s, px + asc, py + h / 2 + asc * 36 / 100,
+                       t->color == 0xFFFF || t->color == 0 ? C_TEXT : t->color, 1);
+            continue;
+        }
+        if (!img) continue;                         /* unknown: the stock pixels, 1:1 */
+        for (int j = 0; j < hh; j++)
+            for (int k = 0; k < w; k++) {
+                uint16_t v = img[j * w + k];
+                int X = x + k, Y = y + j;
+                if (v != 0x8c71 && v != 0x8c80 && (unsigned)X < FB_W && (unsigned)Y < FB_H) fb[Y * FB_W + X] = v;
+            }
+    }
 }

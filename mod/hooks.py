@@ -11,7 +11,10 @@ SYSTEM = [
     (0x109ce, 0xfa50, "hk_keymode"),   # key table switched (mode change)
     (0x1435a, 0x123a4, "hk_poweroff"),  # power off started (logo follows): stop drawing overlays
     (0x820c, 0x2b348, "hk_copy"),      # 0x81BC: camera frame -> display frame (freeze)
-    (0x82e4, 0x5d9c, "hk_osd"),        # 0x81BC: live-view status icons
+    (0x82e4, 0x5d9c, "hk_osd"),
+    (0x82ea, 0x5fec, "hk_dynosd"),     # 0x81BC: text badges (resolution, speed...): our font
+    (0x13296, 0x154e0, "hk_dyn_text"),   # text badge made from a string id: remember the text
+    (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string        # 0x81BC: live-view status icons
     (0x82c2, 0x73d4, "hk_timer"),      # 0x81BC: recording timer
     (0x82d6, 0x7e38, "hk_stamp"),      # 0x81BC: date / time stamp
 ]

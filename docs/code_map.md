@@ -80,3 +80,44 @@ Flash: the app header at `0x10000` declares 0x7C8 sectors, so the bootloader rea
 * `0x457BD(name)` open, `0x45AC5(idx, buf, len)` read, `0x458C9(flash_addr, dst)` **reads 256
   bytes from the SPI flash** (everything goes through it; the emulator replaces it).
 * `0x454FD` malloc, `0x45659` free, `0x266DD` printf (UART).
+
+
+## Display pipeline (LCD)
+
+* Hardware scans out one 1024×600 RGB565 frame; its address is written to `0xD050033C` by the
+  vsync ISR `0x7165`, which pops the display queue `0x169E28` and returns the old frame to the
+  free pool `0x169DEC`. HDMI (mode 3 at `0x169D48`) uses `0xD05001E0` and the scaler path `0x71B5`/`0x7225`.
+* The display task `0x8D34` gets messages; nearly all go to `0x81BC(buf, type)`:
+  type 1 = UI canvas (`0x1000000`), 2 = sensor preview (`0x2000000`/`0xB000000`, posted from the
+  preview ISR `0x8569`), 0/3/5/6 others. `0x81BC` copies the buffer into a display frame unless it
+  already is one (UI canvases are display frames), draws the stock OSD on it (`0x60F4` timer digits,
+  `0x72F0`, `0x7E38`, `0x5D9C`/`0x5FEC`, `0x73D4` at x 477 y 15), then queues it: **`0x8278 bl 0x6CF8`**.
+* Preview scaler (`0xD1300000`/`0xD1400000` registers, driver `0x54A20`–`0x55124`, set up by `0x88C1`):
+  scales the sensor image (`[0x16E594+0x18]` × `[+0x1C]`, 1920×1080 or 1280×720) to 1024×600.
+
+## App state
+
+* `0x1941C0` u16: `0x100` video, `0x101` photo, `0x102` playback, `0x103` settings, `0x104`
+  startup, `0x105` thumbnails. Dispatcher `0x1573D` (`state_handling_entry`), messages from queue `0x1941E4`.
+* UI/state messages are sent with `0x1D8(queue, id, data, len, 0)`; key messages go to `0x1941E8`.
+
+## Keys
+
+* ADC keys, scanned by `0xF7E9` (peripheral task `0x10861`); `0xF754` maps the ADC value
+  (`[0x16A38C] >> 4`) to a key index 0..6 (thresholds at `0xA2984`).
+* Table `0x16A38C + 0x30 + 12*i`: `{press fn, long fn, u16, u16 count}`; handlers get `&count`.
+  Called on release (`0xF874`, count < 40) and once while held at count 40 (`0xFA16`, then the
+  release is ignored). `0xFA50(mode)` fills the table per mode; power key handler at `+0x90`.
+* Mode 1 (live): 0/6 `0xF10D` (photo: msg 0x7001), 1 `0xF301` (record), 2 `0xF1BD` (menu: short
+  0x7008, count > 0x18 0x7000), 3 `0xF249`, 4 `0xF149` / 5 `0xF0A5` (0x702C + 0x7002 next/prev).
+
+## User config
+
+* `0x193B6C`, 512 bytes (byte 0 = language). CRC-32 of bytes 0..0x53 stored at 0x54. Dirty flag at
+  `+0x44`; `0x1274D` stores it (NV slot 0, one 512-byte sector), `0x12875` at power off,
+  `0x1293D` loads it at boot, `0x11D49` loads defaults. Bytes 0x58..0x1FF are saved/loaded but unused.
+
+## Battery
+
+* `0xF4E9` (peripheral task) sums 4 ADC samples into `[0x16A38C+0xC]`; level thresholds on the sum
+  0x2583 / 0x2448 / 0x22C0; low battery when a sample ≤ 0x842 (message 0x5007, power off later).

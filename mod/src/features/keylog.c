@@ -1,6 +1,6 @@
 /* Debug HUD: shows the last key event (index, event, hold time) for ~3 s at the bottom left.
  * Used to name the buttons; it never swallows a key. */
-#include "../sdk/sdk.h"
+#include "mod.h"
 
 static volatile int k_idx = -1, k_ev, k_dur;
 static volatile uint32_t k_at;
@@ -14,6 +14,7 @@ static int key(int k, int ev, int dur)
 static void frame(uint16_t *fb, int state)
 {
     (void)state;
+    if (cfg_get(CFG_KEYHUD) == 1) return;
     if (k_idx < 0 || sys_frames() - k_at > 90 || !font_ok()) return;
     char s[48], *p = s;
     p = fmt_s(p, "KEY ");

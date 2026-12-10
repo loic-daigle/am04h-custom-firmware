@@ -16,7 +16,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "sdk/gfx.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/keylog.c"]
+           "features/features.c", "features/crosshair.c", "features/keylog.c", "features/modmenu.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

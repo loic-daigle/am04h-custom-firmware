@@ -112,6 +112,37 @@ def main(path, out):
     else:
         print("skip settings (no .syms file)")
 
+    # mod menu: hold UP (key 4, count 40) opens it and is swallowed; OK changes a value;
+    # MENU closes. Uses the wrapped handlers exactly like the key scanner does.
+    def key(i, dur):
+        n = len(sent)
+        pp = KTAB + 0x3a + 12 * i
+        u.mem_write(pp, struct.pack('<H', dur))
+        s.call(ents[i][0], pp)
+        return sent[n:]
+    def show():
+        u.mem_write(fr, bytes(img))
+        s.call(0x81bd, fr, 2, max_insn=300_000_000)
+        return bytes(u.mem_read(fr, W * H * 2))
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100))
+    if cfg_set: s.call(cfg_set, 0, 0)
+    m = key(4, 40)
+    check(m == [], f"hold UP swallowed (firmware messages {m})")
+    shot3 = show()
+    panel = struct.unpack_from('<H', shot3, (300 * W + 300) * 2)[0]
+    check(panel < 0x2000, f"mod menu panel drawn (dark pixel {panel:#06x})")
+    m = key(5, 3) + key(4, 3) + key(1, 3)                # down, up, OK on row 0 (crosshair)
+    check(m == [], "keys swallowed while the menu is open")
+    blk = bytes(u.mem_read(0x193b6c + 0x180, 9))
+    check(blk[8] == 1, f"OK changed the crosshair setting to {blk[8]}")
+    shot3 = show()
+    key(1, 3); key(1, 3); key(1, 3)                     # back round to 0 (Small)
+    key(2, 3)                                            # MENU closes
+    shot4 = show()
+    check(struct.unpack_from("<H", shot4, (300 * W + 300) * 2)[0] > 0x2000, "MENU closed the mod menu")
+    m = key(4, 3)
+    check(0x702c in m, "keys reach the firmware again after closing")
+
     # picture: frame 1 (crosshair) and frame 2 (HUD) side by side, halves
     def png(b):
         im = Image.new('RGB', (W, H))
@@ -121,8 +152,8 @@ def main(path, out):
                 v = struct.unpack_from('<H', b, (y * W + x) * 2)[0]
                 px[x, y] = ((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3)
         return im
-    sheet = Image.new('RGB', (W, H * 2 + 10), (255, 255, 255))
-    sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10))
+    sheet = Image.new('RGB', (W, H * 3 + 20), (255, 255, 255))
+    sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10)); sheet.paste(png(shot3), (0, 2 * H + 20))
     sheet.save(out)
     errs = [l for l in s.log if 'rror' in l or 'fail' in l.lower()]
     print("firmware log:", [l.strip() for l in s.log][-8:])

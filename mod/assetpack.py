@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""assetpack.py - high-resolution assets for the full-screen UI (phase B).
+
+Pack format (little endian), stored in flash at PACK_FLASH (outside the app area):
+  header  : 'MODP' u32 count u32 total_size u32 reserved
+  entries : u32 key, u16 type, u16 w, u16 h, u16 extra, u32 offset, u32 csize, u32 usize   (24 bytes)
+  data    : one GPZP stream per entry (fixed Huffman: the firmware inflater 0x5015D only does that)
+
+Types:
+  1 ICON2  : w*h bytes, high nibble = white coverage, low nibble = tile/outline (black) coverage
+  2 FONT   : u16 line_h, u16 ascent, u16 first, u16 count, then count * {u8 w,h; s8 xoff,yoff; u8 adv,0; u16 0;
+             u32 off} glyph records, then 4-bit alpha rows (2 px per byte, rows padded to bytes)
+Keys: icons = RAM address of the stock 32x32 icon (what the firmware passes to blit),
+      font = 'FONT' (0x544E4F46).
+"""
+import os
+import struct
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+import menu_icons as M  # noqa: E402
+from gpres import gpzp_compress  # noqa: E402
+
+PACK_FLASH = 0x109000
+PACK_MAX = 0x140000 - PACK_FLASH
+DATA_IMG, DATA_RAM = 0xBA4A4, 0x120000
+SCALE = 2.5
+T_ICON2, T_FONT = 1, 2
+KEY_FONT = 0x544E4F46
+
+
+def ram(code_off):
+    return code_off - DATA_IMG + DATA_RAM
+
+
+# ------------------------------------------------------------------ icons
+class _Capture(Exception):
+    pass
+
+
+def _layers(fn, w_px):
+    """Run a menu_icons drawing function and capture its two supersampled layers."""
+    cap = {}
+
+    def grab(self, white_only=False):
+        cap["w"], cap["b"], cap["wo"] = self.white, self.black, white_only
+        raise _Capture
+    old = M.Glyph.block
+    M.Glyph.block = grab
+    try:
+        fn()
+    except _Capture:
+        pass
+    finally:
+        M.Glyph.block = old
+    W = int(round(w_px * SCALE)); H = int(round(32 * SCALE))
+    white = cap["w"].resize((W, H), Image.BOX)
+    black = cap["b"].resize((W, H), Image.BOX) if not cap["wo"] else Image.new("L", (W, H), 0)
+    return white, black
+
+
+def _mode_back_layers():
+    """Same drawing as menu_icons.mode_back (64x32 MODE chip + back arrow), but keep the layers."""
+    g = M.Glyph()
+    SS = M.SS
+    g.white = Image.new("L", (64 * SS, 32 * SS), 0)
+    g.black = Image.new("L", (64 * SS, 32 * SS), 0)
+    g.dw, g.db = ImageDraw.Draw(g.white), ImageDraw.Draw(g.black)
+    M.key_chip(g, (3, 9, 41, 23), "MODE", 8)
+    g.line([(47, 14), (51, 10.5)], 2)
+    g.line([(47, 14), (51, 17.5)], 2)
+    g.line([(47.5, 14), (55, 14)], 2)
+    g.arc((55, 18), 4, 270, 450, 2)
+    g.line([(55, 22), (50, 22)], 2)
+    W, H = int(64 * SCALE), int(32 * SCALE)
+    return g.white.resize((W, H), Image.BOX), Image.new("L", (W, H), 0)
+
+
+def icon2(white, black):
+    w, h = white.size
+    out = bytearray(w * h)
+    for i, (a, b) in enumerate(zip(white.get_flattened_data(), black.get_flattened_data())):
+        out[i] = ((a * 15 + 127) // 255) << 4 | ((b * 15 + 127) // 255)
+    return bytes(out)
+
+
+def build_icons():
+    items = []
+    for off, name in M.MENU_ICONS.items():
+        items.append((ram(off), name, 32, lambda n=name: M.menu_icon(n)))
+    tabs = {"setup_tab": M.tab_setup, "camera_photo": M.tab_photo, "camera_video": M.tab_video}
+    for off, name in M.TAB_ICONS.items():
+        items.append((ram(off), name, 32, tabs[name]))
+    foot = {"key_ok": M.key_ok, "arrow_right": lambda: M.chevron("right"), "arrow_left": lambda: M.chevron("left"),
+            "arrow_down": lambda: M.chevron("down"), "arrow_up": lambda: M.chevron("up")}
+    for off, name in M.FOOTER_ICONS.items():
+        items.append((ram(off), name, 32, foot[name]))
+    items.append((ram(M.MODE_ICON_AT), "mode_back", 64, None))
+    out = []
+    for key, name, wpx, fn in items:
+        wl, bl = _layers(fn, wpx) if fn else _mode_back_layers()
+        out.append((key, T_ICON2, wl.size[0], wl.size[1], 0, icon2(wl, bl), name))
+    return out
+
+
+# ------------------------------------------------------------------ font
+def build_font(path, size, first=32, count=96, bdf=False):
+    if bdf:
+        from PIL import BdfFontFile
+        tmp = "/tmp/_modfont"
+        BdfFontFile.BdfFontFile(open(path, "rb")).save(tmp)
+        f = ImageFont.load(tmp + ".pil")
+    else:
+        f = ImageFont.truetype(path, size)
+    asc, desc = f.getmetrics() if not bdf else (size * 3 // 4, size // 4)
+    recs, data = [], bytearray()
+    for c in range(first, first + count):
+        ch = chr(c) if c < 127 else "?"
+        bbox = f.getbbox(ch) if hasattr(f, "getbbox") else (0, 0, 0, 0)
+        adv = int(round(f.getlength(ch))) if hasattr(f, "getlength") else f.getsize(ch)[0]
+        x0, y0, x1, y1 = bbox
+        w, h = max(0, x1 - x0), max(0, y1 - y0)
+        im = Image.new("L", (max(w, 1), max(h, 1)), 0)
+        if w and h:
+            ImageDraw.Draw(im).text((-x0, -y0), ch, font=f, fill=255)
+        off = len(data)
+        for y in range(h):
+            row = bytearray((w + 1) // 2)
+            for x in range(w):
+                a = (im.getpixel((x, y)) * 15 + 127) // 255
+                row[x // 2] |= a << (4 if x % 2 == 0 else 0)
+            data += row
+        recs.append(struct.pack("<BBbbBBHI", w, h, x0, y0, adv, 0, 0, off))
+    hdr = struct.pack("<HHHH", asc + desc, asc, first, count)
+    return hdr + b"".join(recs) + bytes(data), asc + desc
+
+
+# ------------------------------------------------------------------ pack
+def pack(entries):
+    hdr_size = 16 + 24 * len(entries)
+    body, table = bytearray(), bytearray()
+    for key, typ, w, h, extra, raw, _ in entries:
+        z = gpzp_compress(raw)
+        table += struct.pack("<IHHHHIII", key, typ, w, h, extra, hdr_size + len(body), len(z), len(raw))
+        body += z
+        body += b"\0" * (-len(body) % 4)
+    total = hdr_size + len(body)
+    blob = b"MODP" + struct.pack("<III", len(entries), total, 0) + bytes(table) + bytes(body)
+    assert len(blob) <= PACK_MAX, f"pack {len(blob)} > {PACK_MAX}"
+    return blob
+
+
+def default_entries(font_path=None, font_size=34):
+    e = build_icons()
+    fp = font_path or os.path.join(HERE, "..", "assets", "fonts", "Inter-Bold.otf")
+    fdata, lh = build_font(fp, font_size)
+    e.append((KEY_FONT, T_FONT, 0, lh, 0, fdata, "font"))
+    return e
+
+
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/modpack.bin"
+    ents = default_entries()
+    blob = pack(ents)
+    open(out, "wb").write(blob)
+    raw = sum(len(e[5]) for e in ents)
+    print(f"{len(ents)} assets, raw {raw} B -> pack {len(blob)} B (max {PACK_MAX})")

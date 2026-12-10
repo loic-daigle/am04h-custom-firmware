@@ -100,6 +100,7 @@ def main():
     ap.add_argument("base"); ap.add_argument("out"); ap.add_argument("sources", nargs="+")
     ap.add_argument("--hook", action="append", default=[])
     ap.add_argument("--expect", action="append", default=[])
+    ap.add_argument("--assets", help="asset pack written to flash 0x109000 (outside the app area)")
     a = ap.parse_args()
 
     fw = open(a.base, "rb").read()
@@ -155,7 +156,19 @@ def main():
     blk, maxdist, _, _, _ = inspect(out, CODE_AT + 4)
     assert back == bytes(code) and crc == zlib.crc32(back) & 0xFFFFFFFF and size == len(back)
     assert {b[0] for b in blk} == {1} and maxdist <= 32768
-    assert out[:CODE_AT] == fw[:CODE_AT] and out[CODE_LIMIT:] == fw[CODE_LIMIT:] and out[0x10000:0x10200] == fw[0x10000:0x10200]
+    PACK_AT, PACK_END = 0x109000, 0x140000
+    if a.assets:
+        blob_a = open(a.assets, "rb").read()
+        assert blob_a[:4] == b"MODP" and len(blob_a) <= PACK_END - PACK_AT, "bad asset pack"
+        old = out[PACK_AT:PACK_END]
+        assert old == b"\0" * len(old) or old[:4] == b"MODP", "asset area holds unknown data"
+        out = bytearray(out)
+        out[PACK_AT:PACK_END] = b"\0" * (PACK_END - PACK_AT)
+        out[PACK_AT:PACK_AT + len(blob_a)] = blob_a
+        out = bytes(out)
+        print(f"asset pack {len(blob_a)} B at {PACK_AT:#x}")
+    assert out[:CODE_AT] == fw[:CODE_AT] and out[0x10000:0x10200] == fw[0x10000:0x10200]
+    assert out[CODE_LIMIT:PACK_AT] == fw[CODE_LIMIT:PACK_AT] and out[PACK_END:] == fw[PACK_END:]
     open(a.out, "wb").write(out)
     open(a.out + ".cave", "wb").write(blob)
     open(a.out.replace("_full.bin", "") + "_gp_cardvr_upgrade.bin", "wb").write(out[:SD_IMAGE_END])

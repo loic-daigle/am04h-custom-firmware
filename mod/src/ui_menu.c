@@ -149,8 +149,8 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
     if (!in_window(d->x, d->y)) { fw_blit(canvas, px, d, mode); return; }
     cv = canvas;
     const uint8_t *data;
-    const pent_t *e = asset((uint32_t)px, &data);
-    if (e && e->type == T_ICON2) {
+    const pent_t *e = asset_t((uint32_t)px, T_ICON2, &data);
+    if (e) {
         uint16_t white = mode == 2 ? C_SELICO : mode == 3 ? C_TABICO : C_TEXT;
         /* icons keep their old position; the hi-res art is centred on the scaled 32x32 box */
         int X = TX(d->x) + (TS(d->w) - e->w) / 2, Y = TY(d->y) + (TS(d->h) - e->h) / 2;

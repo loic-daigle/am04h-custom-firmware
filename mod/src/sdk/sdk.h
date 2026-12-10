@@ -40,6 +40,7 @@
 #define FB_W 1024
 #define FB_H 600
 void g_blend(uint16_t *fb, int x, int y, uint16_t c, int a);          /* a = 0..16 */
+void g_blend8(uint16_t *fb, int x, int y, uint16_t c, int a);         /* a = 0..256 */
 void g_fill(uint16_t *fb, int x, int y, int w, int h, uint16_t c, int a);
 void g_rrect(uint16_t *fb, int x, int y, int w, int h, int r, uint16_t c, int a);
 void g_rrect_outline(uint16_t *fb, int x, int y, int w, int h, int r, int t, uint16_t edge, uint16_t fill);
@@ -58,6 +59,8 @@ void g_circle16(uint16_t *fb, int cx, int cy, int r16, int t16, uint16_t c, int 
 #define KEY_FONT 0x544E4F46u
 typedef struct { uint32_t key; uint16_t type, w, h, extra; uint32_t off, csize, usize; } pent_t;
 const pent_t *asset(uint32_t key, const uint8_t **data);   /* 0 if missing or busy (other task loading) */
+/* same, only an entry of this type (the same stock image can have a menu and an OSD version) */
+const pent_t *asset_t(uint32_t key, uint32_t type, const uint8_t **data);
 void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white, uint16_t black);
 void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int a);   /* colour icon */
 int  font_ok(void);

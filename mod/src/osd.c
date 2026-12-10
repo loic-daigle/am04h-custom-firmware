@@ -48,8 +48,8 @@ void hk_osd(uint16_t *fb)
         const uint16_t *img = OSD_IMG[i];
         if (!d->h || !d->w || !img) continue;
         const uint8_t *data;
-        const pent_t *e = asset((uint32_t)img, &data);
-        if (e && e->type == T_ICONC) {
+        const pent_t *e = asset_t((uint32_t)img, T_ICONC, &data);
+        if (e) {
             g_iconc(fb, e, data, place(d->x, d->w, e->w, FB_W), place(d->y, d->h, e->h, FB_H), 16);
             continue;
         }

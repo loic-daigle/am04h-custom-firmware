@@ -37,21 +37,21 @@ static int pack_load(void)
     return 1;
 }
 
-const pent_t *asset(uint32_t key, const uint8_t **data)
+const pent_t *asset_t(uint32_t key, uint32_t type, const uint8_t **data)
 {
     int st = __atomic_load_n(&pack_state, __ATOMIC_ACQUIRE);
     if (st < 0) return 0;
     if (st > 0) {            /* fast path: already inflated, no lock needed */
         const pent_t *e = (const pent_t *)(pack + 16);
         for (uint32_t i = 0; i < pack_n; i++, e++)
-            if (e->key == key && cache[i]) { *data = cache[i]; return e; }
+            if (e->key == key && (!type || e->type == type) && cache[i]) { *data = cache[i]; return e; }
     }
     if (!lock()) return 0;
     const pent_t *r = 0;
     if (pack_load()) {
         const pent_t *e = (const pent_t *)(pack + 16);
         for (uint32_t i = 0; i < pack_n; i++, e++) {
-            if (e->key != key) continue;
+            if (e->key != key || (type && e->type != type)) continue;
             if (!cache[i]) {
                 uint8_t *buf = fw_malloc(e->usize + 16);
                 if (!buf) break;
@@ -67,13 +67,15 @@ const pent_t *asset(uint32_t key, const uint8_t **data)
     return r;
 }
 
+const pent_t *asset(uint32_t key, const uint8_t **data) { return asset_t(key, 0, data); }
+
+/* ICON2: 2 bytes per pixel, white coverage then black coverage, 0..255 */
 void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white, uint16_t black)
 {
     for (int j = 0; j < e->h; j++)
-        for (int i = 0; i < e->w; i++) {
-            uint8_t v = d[j * e->w + i];
-            if (v & 15) g_blend(fb, x + i, y + j, black, (v & 15) + ((v & 15) > 7));
-            if (v >> 4) g_blend(fb, x + i, y + j, white, (v >> 4) + ((v >> 4) > 7));
+        for (int i = 0; i < e->w; i++, d += 2) {
+            if (d[1]) g_blend8(fb, x + i, y + j, black, d[1] + (d[1] >> 7));
+            if (d[0]) g_blend8(fb, x + i, y + j, white, d[0] + (d[0] >> 7));
         }
 }
 
@@ -81,7 +83,7 @@ void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int 
 {
     for (int j = 0; j < e->h; j++)
         for (int i = 0; i < e->w; i++, d += 3)
-            if (d[2]) g_blend(fb, x + i, y + j, (uint16_t)(d[0] | d[1] << 8), d[2] * a / 16);
+            if (d[2]) g_blend8(fb, x + i, y + j, (uint16_t)(d[0] | d[1] << 8), (d[2] + (d[2] >> 7)) * a / 16);
 }
 
 /* ------------------------------------------------------------------ font */
@@ -123,11 +125,10 @@ void g_text(uint16_t *fb, const char *s, int x, int baseline, uint16_t c, int a)
     for (; *s; s++) {
         const glyph_t *g = glyph((uint8_t)*s);
         const uint8_t *p = data + g->off;
-        int stride = (g->w + 1) / 2;
-        for (int j = 0; j < g->h; j++)
+        for (int j = 0; j < g->h; j++)                /* 8-bit coverage, one byte per pixel */
             for (int i = 0; i < g->w; i++) {
-                int v = (p[j * stride + i / 2] >> ((i & 1) ? 0 : 4)) & 15;
-                if (v) g_blend(fb, x + g->xo + i, baseline - F_ASC + g->yo + j, c, (v + (v > 7)) * a / 16);
+                int v = p[j * g->w + i];
+                if (v) g_blend8(fb, x + g->xo + i, baseline - F_ASC + g->yo + j, c, (v + (v >> 7)) * a / 16);
             }
         x += g->adv;
     }

@@ -7,10 +7,10 @@ Pack format (little endian), stored in flash at PACK_FLASH (outside the app area
   data    : one GPZP stream per entry (fixed Huffman: the firmware inflater 0x5015D only does that)
 
 Types:
-  1 ICON2  : w*h bytes, high nibble = white coverage, low nibble = tile/outline (black) coverage
-  3 ICONC  : w*h * 3 bytes: u16 RGB565, u8 alpha 0..16 (colour icons with their own halo: live-view OSD)
+  1 ICON2  : w*h * 2 bytes: white coverage, tile/outline (black) coverage, 0..255
+  3 ICONC  : w*h * 3 bytes: u16 RGB565, u8 alpha 0..255 (colour icons with their own halo: live-view OSD)
   2 FONT   : u16 line_h, u16 ascent, u16 first, u16 count, then count * {u8 w,h; s8 xoff,yoff; u8 adv,0; u16 0;
-             u32 off} glyph records, then 4-bit alpha rows (2 px per byte, rows padded to bytes)
+             u32 off} glyph records, then 8-bit alpha rows (1 byte per px)
 Keys: icons = RAM address of the stock 32x32 icon (what the firmware passes to blit),
       font = 'FONT' (0x544E4F46).
 """
@@ -82,9 +82,9 @@ def _mode_back_layers():
 
 def icon2(white, black):
     w, h = white.size
-    out = bytearray(w * h)
+    out = bytearray(w * h * 2)
     for i, (a, b) in enumerate(zip(white.get_flattened_data(), black.get_flattened_data())):
-        out[i] = ((a * 15 + 127) // 255) << 4 | ((b * 15 + 127) // 255)
+        out[2 * i], out[2 * i + 1] = a, b
     return bytes(out)
 
 
@@ -126,7 +126,7 @@ def osd_entries():
             for x in range(col.size[0]):
                 r, g, b = col.getpixel((x, y))
                 v = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
-                raw += struct.pack("<HB", v, (a.getpixel((x, y)) * 16 + 127) // 255)
+                raw += struct.pack("<HB", v, a.getpixel((x, y)))
         out.append((key, T_ICONC, col.size[0], col.size[1], 0, bytes(raw), f"osd_{key:x}"))
     return out
 
@@ -153,11 +153,7 @@ def build_font(path, size, first=32, count=96, bdf=False):
             ImageDraw.Draw(im).text((-x0, -y0), ch, font=f, fill=255)
         off = len(data)
         for y in range(h):
-            row = bytearray((w + 1) // 2)
-            for x in range(w):
-                a = (im.getpixel((x, y)) * 15 + 127) // 255
-                row[x // 2] |= a << (4 if x % 2 == 0 else 0)
-            data += row
+            data += bytes(im.getpixel((x, y)) for x in range(w))
         recs.append(struct.pack("<BBbbBBHI", w, h, x0, y0, adv, 0, 0, off))
     hdr = struct.pack("<HHHH", asc + desc, asc, first, count)
     return hdr + b"".join(recs) + bytes(data), asc + desc

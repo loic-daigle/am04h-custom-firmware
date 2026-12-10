@@ -1,17 +1,23 @@
-/* Anti-aliased drawing. Alpha and coverage are 0..16; sub-pixel geometry is in 1/16 px. */
+/* Anti-aliased drawing. Public alpha is 0..16 (opacity); coverage is computed internally with
+ * 256 levels (g_blend8). Sub-pixel geometry is in 1/16 px. */
 #include "sdk.h"
 
-void g_blend(uint16_t *fb, int x, int y, uint16_t c, int a)
+/* a = 0..256. Channels are blended at 8 bits (expanded from 5/6) and rounded, so a smooth edge
+ * keeps all the levels RGB565 can show. */
+void g_blend8(uint16_t *fb, int x, int y, uint16_t c, int a)
 {
     if ((unsigned)x >= FB_W || (unsigned)y >= FB_H || a <= 0) return;
     uint16_t *p = &fb[y * FB_W + x];
-    if (a >= 16) { *p = c; return; }
-    uint32_t d = *p;
-    uint32_t r = ((c >> 11) * a + (d >> 11) * (16 - a)) >> 4;
-    uint32_t g = (((c >> 5) & 63) * a + ((d >> 5) & 63) * (16 - a)) >> 4;
-    uint32_t b = ((c & 31) * a + (d & 31) * (16 - a)) >> 4;
-    *p = (uint16_t)(r << 11 | g << 5 | b);
+    if (a >= 256) { *p = c; return; }
+    uint32_t d = *p, ia = 256 - a;
+    uint32_t sr = (c >> 11) << 3 | (c >> 13), sg = ((c >> 5) & 63) << 2 | ((c >> 9) & 3), sb = (c & 31) << 3 | ((c >> 2) & 7);
+    uint32_t dr = (d >> 11) << 3 | (d >> 13), dg = ((d >> 5) & 63) << 2 | ((d >> 9) & 3), db = (d & 31) << 3 | ((d >> 2) & 7);
+    uint32_t r = (sr * a + dr * ia + 128) >> 8, g = (sg * a + dg * ia + 128) >> 8, b = (sb * a + db * ia + 128) >> 8;
+    *p = (uint16_t)(((r + 4) > 255 ? 31 : (r + 4) >> 3) << 11 | ((g + 2) > 255 ? 63 : (g + 2) >> 2) << 5 |
+                    ((b + 4) > 255 ? 31 : (b + 4) >> 3));
 }
+
+void g_blend(uint16_t *fb, int x, int y, uint16_t c, int a) { g_blend8(fb, x, y, c, a * 16); }
 
 void g_fill(uint16_t *fb, int x, int y, int w, int h, uint16_t c, int a)
 {
@@ -27,7 +33,9 @@ void g_fill(uint16_t *fb, int x, int y, int w, int h, uint16_t c, int a)
     }
 }
 
-/* rounded rectangle, 4x4 supersampled corners; a = overall alpha */
+static uint32_t isqrt(uint32_t v);
+
+/* rounded rectangle; corners use the exact distance to the arc (256 coverage levels) */
 void g_rrect(uint16_t *fb, int x, int y, int w, int h, int r, uint16_t c, int a)
 {
     if (r * 2 > h) r = h / 2;
@@ -36,21 +44,20 @@ void g_rrect(uint16_t *fb, int x, int y, int w, int h, int r, uint16_t c, int a)
     g_fill(fb, x + r, y, w - 2 * r, h, c, a);
     g_fill(fb, x, y + r, r, h - 2 * r, c, a);
     g_fill(fb, x + w - r, y + r, r, h - 2 * r, c, a);
-    int r4 = r * 4, rr = r4 * r4;
+    int S = r <= 120 ? 256 : 16;                      /* sub-pixel unit (keeps squares in 32 bits) */
+    int R = r * S;                                    /* radius; corner centre at (r, r) */
     for (int j = 0; j < r; j++)
         for (int i = 0; i < r; i++) {
-            int cov = 0;
-            for (int sj = 0; sj < 4; sj++)
-                for (int si = 0; si < 4; si++) {
-                    int dx = r4 - (i * 4 + si) - 1, dy = r4 - (j * 4 + sj) - 1;
-                    if (dx * dx + dy * dy < rr) cov++;
-                }
-            if (!cov) continue;
-            int aa = cov * a / 16;
-            g_blend(fb, x + i, y + j, c, aa);
-            g_blend(fb, x + w - 1 - i, y + j, c, aa);
-            g_blend(fb, x + i, y + h - 1 - j, c, aa);
-            g_blend(fb, x + w - 1 - i, y + h - 1 - j, c, aa);
+            int dx = R - (i * S + S / 2), dy = R - (j * S + S / 2);
+            int d = (int)isqrt((uint32_t)(dx * dx + dy * dy));
+            int cov = (R - d + S / 2) * (256 / S);    /* signed distance to the edge + half a pixel */
+            if (cov <= 0) continue;
+            if (cov > 256) cov = 256;
+            cov = cov * a / 16;
+            g_blend8(fb, x + i, y + j, c, cov);
+            g_blend8(fb, x + w - 1 - i, y + j, c, cov);
+            g_blend8(fb, x + i, y + h - 1 - j, c, cov);
+            g_blend8(fb, x + w - 1 - i, y + h - 1 - j, c, cov);
         }
 }
 
@@ -128,6 +135,24 @@ void g_line16(uint16_t *fb, int x0, int y0, int x1, int y1, int t16, uint16_t c,
 
 void g_circle16(uint16_t *fb, int cx, int cy, int r16, int t16, uint16_t c, int a)
 {
+    if (r16 + t16 < 120 * 16) {                       /* exact at 1/256 px (fits 32 bits) */
+        int ext = r16 + t16 / 2 + 16;
+        for (int j = (cy - ext) >> 4; j <= (cy + ext) >> 4; j++) {
+            if ((unsigned)j >= FB_H) continue;
+            for (int i = (cx - ext) >> 4; i <= (cx + ext) >> 4; i++) {
+                if ((unsigned)i >= FB_W) continue;
+                int px = (i * 16 + 8 - cx) * 16, py = (j * 16 + 8 - cy) * 16;
+                int d = (int)isqrt((uint32_t)(px * px + py * py));
+                int cov;
+                if (t16 > 0) { int e = d - r16 * 16; if (e < 0) e = -e; cov = t16 * 8 + 128 - e; }
+                else cov = r16 * 16 + 128 - d;
+                if (cov <= 0) continue;
+                if (cov > 256) cov = 256;
+                g_blend8(fb, i, j, c, cov * a / 16);
+            }
+        }
+        return;
+    }
     int ext = r16 + t16 / 2 + 16;
     for (int j = (cy - ext) >> 4; j <= (cy + ext) >> 4; j++) {
         if ((unsigned)j >= FB_H) continue;

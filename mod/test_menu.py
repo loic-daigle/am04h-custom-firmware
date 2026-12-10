@@ -76,6 +76,13 @@ def main(path, ref=None):
     m2 = MenuSim(path, 0x100); m2.key("MODE")
     check(title_of(m) == title_of(m2), "hold UP opens on the Tools tab")
 
+    # safety net: a stray "open the menu" while leaving the menu (prev state 0x103) must still give
+    # a working menu (stock: never ready -> every key and power off re-queued forever)
+    m = MenuSim(path, 0x103)
+    check(m.u.mem_read(0x194234, 1)[0] == 1, "menu opened from the menu is ready (keys work)")
+    m.key("DOWN"); m.key("MODE"); m.key("MODE"); m.key("MODE")
+    check(m.exited and m.state()[2] == 0x100, f"and leaves to the live view (state {m.state()[2]:#x})")
+
     if ref:
         seqs = {
             'video': (0x100, ['DOWN', 'DOWN', 'DOWN', 'DOWN', 'UP', 'OK', 'DOWN', 'OK', 'DOWN', 'UP', 'OK', 'MODE']),

@@ -74,7 +74,8 @@ static const page_t p_setup    = PAGE(0x15652c, 4, 0, setup);
 /* the tabs of one visit: the page of the mode the menu was opened from, Tools, Setup */
 #define MAX_TABS 4
 static const page_t *tabs[MAX_TABS];
-static int ntabs, tab, row, active, own_sub, sub_sel, want_tools;
+static int ntabs, tab, row, active, own_sub, sub_sel;
+static volatile int want_tools;       /* set by the key task (hold UP), read when the menu opens */
 static uint32_t entered_from;
 
 #ifndef MENU_TOOLS
@@ -98,7 +99,16 @@ static void begin(uint32_t from)
     active = font_ok();          /* without our font: the stock menu, untouched */
 }
 
-void menu_open_tools(void) { want_tools = 1; }
+/* hold UP in the live view (modmenu.c): open on Tools. Returns 1 when a request made less than
+ * 3 s ago has not reached the menu yet (the caller must not press MODE again). */
+static uint32_t want_t;
+int menu_open_tools(void)
+{
+    if (want_tools && sys_ticks() - want_t < 3000) return 1;
+    want_tools = 1;
+    want_t = sys_ticks();
+    return 0;
+}
 
 static int on(void) { return active && APP_STATE == 0x103; }
 
@@ -143,8 +153,22 @@ void hk_menu_pagedraw(uint32_t a0, uint32_t a1, uint8_t *a2, uint32_t a3)
     draw_p(a3 != 0);
 }
 
+/* Safety net. If the firmware is asked to open the menu while it is leaving the menu (a second
+ * MODE press queued during the switch), 0x1BFBD starts with "previous state" = 0x103: its init
+ * never marks the menu ready ([0x194234] stays 0), and from then on every key, power off
+ * included, is re-queued forever (seen on v28 with hold UP). We turn that into a normal opening
+ * from the last live mode: at worst the menu opens again, it can never lock up.
+ * a2 is &row (sp+9) in 0x1BFBD; its copies of the states are at sp+0x10 / sp+0x14. */
+void *memcpy(void *d, const void *s, uint32_t n);
+static uint32_t last_from = ST_VIDEO;
+
 void hk_menu_enter(uint32_t a0, uint32_t a1, uint8_t *a2, uint32_t a3)
 {
+    if (a0 == 0x103 || a0 < 0x100 || a0 > 0x106) {
+        a0 = a1 = a3 = last_from;
+        memcpy(a2 + 7, &last_from, 4);
+        memcpy(a2 + 11, &last_from, 4);
+    } else last_from = a0;
     begin(a0);
     fw_enter(a0, a1, a2, a3);
 }

@@ -19,7 +19,10 @@ static int key(int k, int ev, int dur)
 {
     (void)ev;
     if (modmenu_open() || cfg_get(CFG_FREEZE) == 1) return 0;
-    if (k == KEY_DOWN && dur >= HOLD && sys_live()) { want = !want; return 1; }
+    if (k == KEY_DOWN && dur >= HOLD && sys_live()) {
+        if (!sys_key_repeat()) want = !want;          /* once per hold, not every 0.8 s */
+        return 1;
+    }
     return 0;
 }
 

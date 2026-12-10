@@ -125,8 +125,18 @@ def main(path, out):
         return bytes(u.mem_read(fr, W * H * 2))
     u.mem_write(0x1941c0, struct.pack('<H', 0x100))
     if cfg_set: s.call(cfg_set, 0, 0)
+    TICK = 0x18aa14 + 0x30
+    def tick(dt):
+        t = struct.unpack('<I', bytes(u.mem_read(TICK, 4)))[0]
+        u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     m = key(5, 40)
     check(m == [0x7008], f"hold UP -> MODE press (firmware messages {[hex(x) for x in m]})")
+    tick(800); m = key(5, 40)
+    check(m == [], "UP still held (repeat 0.8 s later): swallowed, no second MODE (v28 lock-up)")
+    tick(100); key(5, 3); tick(300); m = key(5, 40)
+    check(m == [], "new hold while the menu is still opening: no second MODE")
+    tick(4000); m = key(5, 40)
+    check(m == [0x7008], "request expired after 3 s without a menu: a new hold works again")
     m = key(4, 3)
     check(0x702c in m, "other keys reach the firmware")
 
@@ -153,7 +163,10 @@ def main(path, out):
     s.stub(0x2b348, dma)
     u.mem_write(0x169dd8, struct.pack('<5I', 0, 0, 0, 0, 0))     # camera buffer is not a display frame
     cam = fr                                                      # reuse: now just a camera buffer
+    pool0 = [b for b in struct.unpack('<4I', bytes(u.mem_read(0x169DEC, 16))) if b]
     def cam_show(fill):
+        frames = (pool0 + [q[1] for q in queued[-4:]])[-4:]       # the display task gives frames back
+        u.mem_write(0x169DEC, struct.pack('<5I', *(list(dict.fromkeys(frames)) + [0] * 5)[:5]))
         u.mem_write(cam, struct.pack('<H', fill) * (W * H))
         n = len(queued)
         s.call(0x81bd, cam, 2, max_insn=300_000_000)
@@ -161,11 +174,15 @@ def main(path, out):
         return struct.unpack_from('<H', bytes(u.mem_read(f + (100 * W + 300) * 2, 2)))[0]
     u.mem_write(0x169d48 + 0x82, b"\x00")
     check(cam_show(0x1234) == 0x1234, "camera frame copied to the display frame")
+    tick(2000)
     m = key(4, 40)
     check(m == [], "hold DOWN swallowed (freeze)")
     a = cam_show(0x1111); b = cam_show(0x2222)
     check(a == 0x1111 and b == 0x1111, f"frozen picture kept ({a:#x}, {b:#x})")
-    key(4, 40)
+    tick(800); key(4, 40)
+    a = cam_show(0x4444)
+    check(a == 0x1111, "DOWN still held (repeat): stays frozen, no toggle")
+    tick(2000); key(4, 40)                                       # released, held again later
     c = cam_show(0x3333)
     check(c == 0x3333, f"unfrozen ({c:#x})")
 

@@ -32,8 +32,10 @@ class MenuSim:
         s.stub(0x471bc, ret=1)                    # OS queue post (leaving the menu): no task to wake here
         s.stub(0x4523c, ret=0)                    # RTC write (date editor): no clock chip here
         s.stub(0x12004, ret=0)                    # date format write-through to flash: no SPI flash here
-        self.st = s.alloc(16, bytes(16))          # row u8 @0, sub u8 @1, state u32 @4, prev u32 @8
-        u.mem_write(self.st, struct.pack('<BBxxII', 0, 0xFF, prev, prev))
+        # same layout as 0x1BFBD's stack: row at +1 (sp+9), sub +2, state +8 (sp+0x10), prev +12
+        self.base = s.alloc(16, bytes(16))
+        self.st = self.base + 1          # row u8 @0, sub u8 @1, state u32 @4, prev u32 @8
+        u.mem_write(self.base, struct.pack('<xBBxxxxxII', 0, 0xFF, prev, prev))
         u.mem_write(0x1941c0, struct.pack('<H', 0x103))
         self.prev = prev
         # frame pool refills (on the device the display task gives frames back)
@@ -51,7 +53,7 @@ class MenuSim:
         return fr[-1] if fr else getattr(self, "frame", None)
 
     def state(self):
-        row, sub, cur, prev = struct.unpack('<BBxxII', bytes(self.u.mem_read(self.st, 12)))
+        row, sub, cur, prev = struct.unpack('<xBBxxxxxII', bytes(self.u.mem_read(self.base, 16)))
         return row, sub, cur, prev
 
     def _refill(self):
@@ -70,7 +72,7 @@ class MenuSim:
         elif name in ("UP", "DOWN"):
             s.call(self.f_move, st, st + 1, MSG[name], cur, prev, max_insn=1_500_000_000)
         elif name == "MODE":
-            r = s.call(self.f_mode, st, st + 1, st + 4, st + 8, max_insn=1_500_000_000)
+            r = s.call(self.f_mode, st, st + 1, self.base + 8, self.base + 12, max_insn=1_500_000_000)
             if r == 7:
                 self.exited = True
         self.frame = self._last(n)

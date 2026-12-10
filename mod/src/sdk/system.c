@@ -54,6 +54,14 @@ static kfn_t orig[2][KEY_N];
 /* diagnostics (debug overlay, features/debug.c): what the key task last did */
 volatile uint32_t dbg_keys, dbg_orig_in, dbg_orig_out, dbg_last_key, dbg_swallowed, dbg_dropped;
 
+/* A key held down is reported again every 40 scans (~0.8 s) while it stays down. Features that
+ * act on a hold must act once per press: sys_key_repeat() tells them this hold is a repeat. */
+static uint32_t hold_t[KEY_N];
+static uint8_t hold_seen[KEY_N];
+static int cur_repeat;
+int sys_key_repeat(void) { return cur_repeat; }
+uint32_t sys_ticks(void) { return fw_ticks(); }
+
 static void dispatch(uint16_t *p, int ev)
 {
     dbg_keys++;
@@ -61,6 +69,13 @@ static void dispatch(uint16_t *p, int ev)
     uint32_t i = off / 12;
     if (off % 12 || i >= KEY_N) { dbg_dropped++; return; }
     int dur = *p;
+    cur_repeat = 0;
+    if (dur >= 40) {
+        uint32_t now = fw_ticks();
+        cur_repeat = hold_seen[i] && now - hold_t[i] < 1200;
+        hold_t[i] = now;
+        hold_seen[i] = 1;
+    } else hold_seen[i] = 0;                /* a short press: the key was released */
     dbg_last_key = i | (uint32_t)ev << 4 | (uint32_t)(dur & 0xff) << 8;
     for (const feature_t *const *f = features; *f; f++)
         if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }

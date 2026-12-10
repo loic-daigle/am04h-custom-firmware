@@ -1,0 +1,106 @@
+/* System hooks: frame present, keys, settings.
+ *
+ * Frame: every LCD frame (camera + firmware OSD, menus, playback) is queued for display by one
+ *   call, 0x81BC+0xBC: `bl 0x6CF8(queue 0x169E28, frame)`. We hook it: features draw on the frame,
+ *   then it is queued as before. The frame is a display buffer: the firmware rewrites it fully
+ *   before its next use, so nothing we draw sticks.
+ * Keys: the ADC key table at 0x16A38C holds 7 entries of 12 bytes from +0x30:
+ *   {void (*press)(u16 *cnt); void (*long_)(u16 *cnt); u16 ?; u16 cnt}. Handlers are called with
+ *   &cnt (held time in scan ticks). 0xFA50(mode) rewrites the table; we hook its two callers and
+ *   wrap the non-null handlers afterwards.
+ * Settings: the firmware saves its 512-byte config sector (0x193B6C) at power off when dirty;
+ *   it only uses bytes 0..0x57, we keep 48 bytes at 0x180 with our own magic and checksum.
+ */
+#include "sdk.h"
+
+static uint32_t frames;
+static int inited;
+
+uint32_t sys_frames(void) { return frames; }
+int sys_live(void) { uint16_t s = FW_STATE; return s == ST_VIDEO || s == ST_PHOTO; }
+
+int hk_present(void *queue, uint16_t *frame)
+{
+    if (!inited) {
+        inited = 1;
+        for (const feature_t *const *f = features; *f; f++)
+            if ((*f)->init) (*f)->init();
+    }
+    frames++;
+    if (frame) {
+        int st = FW_STATE;
+        for (const feature_t *const *f = features; *f; f++)
+            if ((*f)->frame) (*f)->frame(frame, st);
+    }
+    return fw_qpush(queue, frame);
+}
+
+/* ------------------------------------------------------------------ keys */
+#define KTAB 0x16a38cu
+typedef void (*kfn_t)(uint16_t *);
+static kfn_t orig[2][KEY_N];
+
+static void dispatch(uint16_t *p, int ev)
+{
+    uint32_t off = (uint32_t)p - (KTAB + 0x3a);
+    uint32_t i = off / 12;
+    if (off % 12 || i >= KEY_N) return;
+    int dur = *p;
+    for (const feature_t *const *f = features; *f; f++)
+        if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; return; }
+    kfn_t fn = orig[ev][i];
+    if (fn) fn(p);
+}
+static void kw_press(uint16_t *p) { dispatch(p, KEV_RELEASE); }
+static void kw_long(uint16_t *p) { dispatch(p, KEV_LONG); }
+
+static void wrap_keys(void)
+{
+    for (int i = 0; i < KEY_N; i++) {
+        volatile uint32_t *e = (volatile uint32_t *)(KTAB + 0x30 + 12 * i);
+        kfn_t w[2] = {kw_press, kw_long};
+        for (int k = 0; k < 2; k++) {
+            kfn_t fn = (kfn_t)e[k];
+            if (!fn || fn == w[k]) continue;
+            orig[k][i] = fn;
+            e[k] = (uint32_t)w[k];
+        }
+    }
+}
+
+void hk_keymode(uint32_t mode)
+{
+    fw_keymode(mode);
+    wrap_keys();
+}
+
+/* ------------------------------------------------------------------ settings */
+#define MCFG ((volatile uint8_t *)(0x193b6c + 0x180))
+static uint8_t sum(void)
+{
+    uint8_t s = 0x5A;
+    for (int i = 0; i < CFG_SIZE; i++) s = (uint8_t)((s << 1 | s >> 7) ^ MCFG[8 + i]);
+    return s;
+}
+static int cfg_valid(void)
+{
+    return MCFG[0] == 'M' && MCFG[1] == 'O' && MCFG[2] == 'D' && MCFG[3] == 'C' && MCFG[4] == 1 && MCFG[5] == sum();
+}
+
+uint8_t cfg_get(int i)
+{
+    if ((unsigned)i >= CFG_SIZE || !cfg_valid()) return 0;
+    return MCFG[8 + i];
+}
+
+void cfg_set(int i, uint8_t v)
+{
+    if ((unsigned)i >= CFG_SIZE) return;
+    if (!cfg_valid()) {
+        for (int k = 0; k < 8 + CFG_SIZE; k++) MCFG[k] = 0;
+        MCFG[0] = 'M'; MCFG[1] = 'O'; MCFG[2] = 'D'; MCFG[3] = 'C'; MCFG[4] = 1;
+    }
+    MCFG[8 + i] = v;
+    MCFG[5] = sum();
+    FW_CFG_DIRTY = 1;
+}

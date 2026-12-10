@@ -101,13 +101,14 @@ def main():
     ap.add_argument("--hook", action="append", default=[])
     ap.add_argument("--expect", action="append", default=[])
     ap.add_argument("-D", dest="defines", action="append", default=[], help="C define, e.g. SC_NUM=3")
+    ap.add_argument("--keep", action="append", default=[], help="keep this symbol (not called by a hook)")
     ap.add_argument("--assets", help="asset pack written to flash 0x109000 (outside the app area)")
     a = ap.parse_args()
 
     fw = open(a.base, "rb").read()
     stock, used = gpzp_decompress(fw, CODE_AT)
     code = bytearray(stock)
-    blob, syms, elf, hdr = compile_blob(a.sources, keep=sorted({h.split('=')[1] for h in a.hook}), defines=a.defines)
+    blob, syms, elf, hdr = compile_blob(a.sources, keep=sorted({h.split('=')[1] for h in a.hook} | set(a.keep)), defines=a.defines)
     bss_end = max((v for k, v in syms.items() if k in ("__bss_end__",)), default=0)
     end = CAVE_START + len(blob)
     print(f"blob {len(blob)} bytes at {CAVE_START:#x}-{end:#x} (cave free {CAVE_END - CAVE_START})")
@@ -172,6 +173,10 @@ def main():
     assert out[CODE_LIMIT:PACK_AT] == fw[CODE_LIMIT:PACK_AT] and out[PACK_END:] == fw[PACK_END:]
     open(a.out, "wb").write(out)
     open(a.out + ".cave", "wb").write(blob)
+    with open(a.out + ".syms", "w") as f:   # symbol table of our code (tests, debugging)
+        for k, v in sorted(syms.items(), key=lambda kv: kv[1]):
+            if CAVE_START <= v < CAVE_END:
+                f.write(f"{v:#x} {k}\n")
     open(a.out.replace("_full.bin", "") + "_gp_cardvr_upgrade.bin", "wb").write(out[:SD_IMAGE_END])
     print(f"ok: code stream ends {new_end:#x}, fixed Huffman, CRC ok -> {a.out}")
     return out, code, syms

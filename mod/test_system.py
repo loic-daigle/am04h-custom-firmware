@@ -1,0 +1,134 @@
+"""Emulator tests of the SDK system hooks on a built image.
+
+   python mod/test_system.py FW_full.bin out.png
+
+1. frame hook: the real firmware display function 0x81BC shows a fake camera frame in the video
+   state; our hook (called by its `bl` at 0x8278) must draw the overlays and still queue the frame.
+2. key hook: the real key-table setup (via our hk_keymode) must leave every handler wrapped, and a
+   wrapped key must still run the original firmware handler (its message is captured) and reach
+   the features (the key HUD shows on the next frame).
+3. settings: cfg_set writes our block at 0x193B6C+0x180 and marks the config dirty.
+Fails (exit 1) on any emulation error or failed check."""
+import sys, struct, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from screens import boot
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
+from PIL import Image
+
+KTAB = 0x16a38c
+
+
+def bl_target(code, at):
+    h1, h2 = struct.unpack_from('<HH', code, at)
+    s = (h1 >> 10) & 1; j1 = (h2 >> 13) & 1; j2 = (h2 >> 11) & 1
+    off = (s << 24) | ((1 ^ (j1 ^ s)) << 23) | ((1 ^ (j2 ^ s)) << 22) | ((h1 & 0x3FF) << 12) | ((h2 & 0x7FF) << 1)
+    if s: off -= 1 << 25
+    return at + 4 + off
+
+
+def main(path, out):
+    s = boot(path)
+    u = s.u
+    code = bytes(u.mem_read(0, 0xBA4A4))
+    ok = True
+    def check(c, msg):
+        nonlocal ok
+        print(("ok   " if c else "FAIL ") + msg)
+        ok &= bool(c)
+
+    hk_present = bl_target(code, 0x8278) | 1
+    hk_keymode = bl_target(code, 0xfb72) | 1
+    check(0xB4B50 <= hk_present < 0xBA4A0 and 0xB4B50 <= hk_keymode < 0xBA4A0, "hooks point into the cave")
+
+    queued = []
+    def qpush(uc):
+        queued.append((uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)))
+        return 0
+    s.stub(0x6cf8, qpush)
+    sent = []
+    s.stub(0x1d8, lambda uc: sent.append(uc.reg_read(UC_ARM_REG_R1)) or 0)   # msg to the state task
+
+    # fake camera frame: soft gradient
+    W, H = 1024, 600
+    img = bytearray()
+    for y in range(H):
+        row = bytearray()
+        for x in range(W):
+            r, g, b = 40 + x * 150 // W, 60 + y * 120 // H, 90
+            v = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
+            row += struct.pack('<H', v)
+        img += row
+    fr = s.alloc(W * H * 2, bytes(img))
+    # display state: LCD mode, our frame is one of the display frames (no copy needed)
+    u.mem_write(0x169d48, b"\x01")
+    u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100))
+
+    s.call(0x81bd, fr, 2, max_insn=300_000_000)          # real firmware: show frame type 2
+    check(queued and queued[-1] == (0x169e28, fr), "0x81BC queued the frame through our hook")
+    shot1 = bytes(u.mem_read(fr, W * H * 2))
+    cx = struct.unpack_from('<H', shot1, (300 * W + 512 + 40) * 2)[0]
+    check(cx > 0xE000, f"crosshair arm drawn (pixel {cx:#06x})")
+
+    # keys: set up the table through the hook, check it is wrapped
+    s.call(hk_keymode, 1)
+    ents = [struct.unpack('<2I', bytes(u.mem_read(KTAB + 0x30 + 12 * i, 8))) for i in range(7)]
+    wrapped = [e for e in ents if 0xB4B50 <= e[0] < 0xBA4A0]
+    check(len(wrapped) == sum(1 for e in ents if e[0]), f"all {len(wrapped)} key handlers wrapped")
+    s.call(hk_keymode, 1)                                  # again: must not wrap twice
+    ents2 = [struct.unpack('<2I', bytes(u.mem_read(KTAB + 0x30 + 12 * i, 8))) for i in range(7)]
+    check(ents2 == ents, "re-wrapping is idempotent")
+    # press key 4 in the photo state (its stock handler sends 0x702C then 0x7002)
+    u.mem_write(0x1941c0, struct.pack('<H', 0x101))
+    p = KTAB + 0x3a + 12 * 4
+    u.mem_write(p, struct.pack('<H', 3))
+    s.call(ents[4][0], p)
+    check(0x702c in sent, f"original key handler ran (messages {[hex(m) for m in sent]})")
+
+    # next frame shows the HUD
+    u.mem_write(fr, bytes(img))
+    s.call(0x81bd, fr, 2, max_insn=300_000_000)
+    shot2 = bytes(u.mem_read(fr, W * H * 2))
+    hud = sum(1 for x in range(20, 300) if struct.unpack_from('<H', shot2, ((H - 40) * W + x) * 2)[0] == 0xFFFF)
+    check(hud > 5, f"key HUD drawn ({hud} white px on its text row)")
+
+    # settings
+    cfg_set = None
+    # find cfg_set through the ELF-free route: the menu does not use it, so call by scanning the map
+    mp = path + ".syms"
+    if os.path.exists(mp):
+        for line in open(mp):
+            v, name = line.split()
+            if name == "cfg_set":
+                cfg_set = int(v, 16) | 1
+    if cfg_set:
+        s.call(cfg_set, 0, 1)
+        blk = bytes(u.mem_read(0x193b6c + 0x180, 9))
+        check(blk[:4] == b"MODC" and blk[8] == 1 and u.mem_read(0x193b6c + 0x44, 1)[0] == 1, "cfg_set stored + dirty")
+        u.mem_write(fr, bytes(img))
+        s.call(0x81bd, fr, 2, max_insn=300_000_000)
+        cx = struct.unpack_from('<H', bytes(u.mem_read(fr, W * H * 2)), (300 * W + 512 + 40) * 2)[0]
+        check(cx < 0xE000, "crosshair off after cfg_set(0, 1)")
+    else:
+        print("skip settings (no .syms file)")
+
+    # picture: frame 1 (crosshair) and frame 2 (HUD) side by side, halves
+    def png(b):
+        im = Image.new('RGB', (W, H))
+        px = im.load()
+        for y in range(H):
+            for x in range(W):
+                v = struct.unpack_from('<H', b, (y * W + x) * 2)[0]
+                px[x, y] = ((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3)
+        return im
+    sheet = Image.new('RGB', (W, H * 2 + 10), (255, 255, 255))
+    sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10))
+    sheet.save(out)
+    errs = [l for l in s.log if 'rror' in l or 'fail' in l.lower()]
+    print("firmware log:", [l.strip() for l in s.log][-8:])
+    print("ALL OK" if ok else "FAILED")
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

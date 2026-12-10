@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v29)
+## Ours today (v30)
 
 | Area | State |
 |---|---|
@@ -26,8 +26,10 @@ nothing to add.
 | Firmware update screen | centred title, hint, progress bar and % (loads our font before any flash write; stock if it can't) |
 | Overlays | crosshair (4 styles), grid (thirds / fine), stock Line Assist as AA lines; also on HDMI |
 | Freeze | hold DOWN in live view: the picture freezes (icons/timer stay live), hold again to resume |
+| Boot screen | drawn by our code at the panel's native 1024×600 (was a stretched 640×480 JPEG), with the firmware version; JPEG if our assets are missing |
+| Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |
-| Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; hold UP in live view opens it; saved with the firmware's config at power off |
+| Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; opened with MODE like the rest of the menu; saved with the firmware's config at power off |
 
 
 Everything above is checked on the PC on every build: `mod/audit.py` (109 screens against the layout rules), `mod/verify.py` (16 menu screens, real

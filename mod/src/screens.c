@@ -23,6 +23,29 @@ int hk_pb_name(uint16_t *fb, fw_text2_t *d, uint32_t mode)
     return 0;
 }
 
+/* ------------------------------------------------------------------ boot screen
+ * 0x1C5E9 decodes POWER_ON_LOGO.JPG (640x480, stretched to the panel) into a frame and posts it
+ * (0x8C88 at 0x1C74A). We draw our own screen into that frame first: the same artwork at the
+ * panel's native 1024x600 (asset 'BOOT', tools/boot_screen.py) and the firmware version.
+ * Without our assets the JPEG stays. */
+#ifndef MOD_VERSION
+#define MOD_VERSION "dev"
+#endif
+#define KEY_BOOT 0x544F4F42u
+int hk_boot_post(uint32_t msg, void *buf)
+{
+    const uint8_t *d;
+    const pent_t *e;
+    if (buf && font_ok() && (e = asset_t(KEY_BOOT, T_ICONC, &d)) != 0) {
+        uint16_t *fb = (uint16_t *)buf;
+        g_fill(fb, 0, 0, FB_W, FB_H, C_BLACK, 16);
+        g_iconc(fb, e, d, (FB_W - e->w) / 2, e->extra, 16);
+        const char *v = "Custom firmware " MOD_VERSION;
+        g_text(fb, v, (FB_W - g_text_width(v)) / 2, FB_H - 34, RGB(110, 114, 124), 16);
+    }
+    return ((int (*)(uint32_t, void *))0x8c89)(msg, buf);
+}
+
 /* ------------------------------------------------------------------ HDMI: playback "No File" / "No Card"
  * On HDMI, 0x167C5 paints a big blue panel into the frame (the LCD path clears it to black), shows
  * the message (ours: message card) and posts the frame (tail call at 0x168F8). We clear the frame

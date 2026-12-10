@@ -20,8 +20,6 @@ enum {
 #define KEY_UP     5
 /* open the mod menu by holding this key. Not MENU: the stock firmware switches mode on a held
  * MENU (0xF1BD: count > 0x18 -> message 0x7000). A held UP only repeats one step. */
-#define KEY_OPEN KEY_UP
 #define HOLD 40          /* scan ticks: the key scanner calls the handler once at 40 while held */
 
-int modmenu_open(void);
 int freeze_active(void);

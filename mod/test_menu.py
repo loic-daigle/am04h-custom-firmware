@@ -4,7 +4,7 @@
     python mod/test_menu.py build_full.bin [--ref other_full.bin]
 
 Checks the tab order, our Tools items (open, move, apply, cancel), that stock items still apply
-through the firmware, that MODE on the last tab leaves the menu, and the hold-UP shortcut.
+through the firmware, that MODE on the last tab leaves the menu, and our defaults.
 With --ref, also runs key sequences on both images and requires identical frames on the stock
 tabs (use a build of the previous version, or one with MENU_TOOLS 0 for a full comparison)."""
 import hashlib
@@ -67,14 +67,16 @@ def main(path, ref=None):
     diff = [hex(i) for i in range(0x60) if before[i] != after[i]]
     check(diff != [], f"stock Date stamp applied by the firmware (config bytes {diff})")
 
-    # hold-UP shortcut: menu_open_tools() before entering -> Tools tab first
-    s = MenuSim.__new__(MenuSim)
-    import screens
+    # our defaults on "Default setting" / first boot: firmware reset + our values, our block zeroed
     syms = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
-    m = MenuSim(path, 0x100, pre=lambda sim: sim.s.call(syms["menu_open_tools"] | 1))
-    m.path = path
-    m2 = MenuSim(path, 0x100); m2.key("MODE")
-    check(title_of(m) == title_of(m2), "hold UP opens on the Tools tab")
+    m = MenuSim(path, 0x100)
+    m.u.mem_write(0x193b6c + 0x180, b"MODC" + bytes(12))
+    m.s.call(syms["hk_defaults"] | 1, max_insn=200_000_000)
+    c = bytes(m.u.mem_read(0x193b6c, 0x200))
+    check((c[0x22], c[0x12], c[0x34], c[0x0b], c[0x44]) == (1, 0, 0, 0, 1),
+          f"our defaults applied (60 Hz {c[0x22]}, date stamps {c[0x12]}/{c[0x34]}, quality {c[0x0b]})")
+    check(c[0x00] == 1 and c[0x0f] == 6, "firmware factory values still loaded (English, 2MHD photos)")
+    check(c[0x180:0x184] != b"MODC" or not any(c[0x184:0x190]), "Tools settings back to their defaults")
 
     # safety net: a stray "open the menu" while leaving the menu (prev state 0x103) must still give
     # a working menu (stock: never ready -> every key and power off re-queued forever)

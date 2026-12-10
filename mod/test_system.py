@@ -110,9 +110,7 @@ def main(path, out):
     else:
         print("skip settings (no .syms file)")
 
-    # hold UP (key 5, count 40) in the live view: swallowed, then a MODE press reaches the firmware
-    # (0x7008 opens its menu, which menu.c starts on the Tools tab). Uses the wrapped handlers
-    # exactly like the key scanner does.
+    # keys through the wrapped handlers, exactly like the key scanner calls them
     def key(i, dur):
         n = len(sent)
         pp = KTAB + 0x3a + 12 * i
@@ -130,13 +128,7 @@ def main(path, out):
         t = struct.unpack('<I', bytes(u.mem_read(TICK, 4)))[0]
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     m = key(5, 40)
-    check(m == [0x7008], f"hold UP -> MODE press (firmware messages {[hex(x) for x in m]})")
-    tick(800); m = key(5, 40)
-    check(m == [], "UP still held (repeat 0.8 s later): swallowed, no second MODE (v28 lock-up)")
-    tick(100); key(5, 3); tick(300); m = key(5, 40)
-    check(m == [], "new hold while the menu is still opening: no second MODE")
-    tick(4000); m = key(5, 40)
-    check(m == [0x7008], "request expired after 3 s without a menu: a new hold works again")
+    check(0x7008 not in m, f"hold UP is the firmware's again, no menu shortcut ({[hex(x) for x in m]})")
     m = key(4, 3)
     check(0x702c in m, "other keys reach the firmware")
 

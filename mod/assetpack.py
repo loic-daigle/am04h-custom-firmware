@@ -146,6 +146,18 @@ def osd_entries():
     return out
 
 
+def boot_entry():
+    """the boot screen artwork (tools/boot_screen.py), colour + alpha; extra = its top y"""
+    import boot_screen as B
+    col, a, y0 = B.artwork()
+    raw = bytearray()
+    for y in range(col.size[1]):
+        for x in range(col.size[0]):
+            r, g, b = col.getpixel((x, y))
+            raw += struct.pack("<HB", (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3), a.getpixel((x, y)))
+    return [(0x544F4F42, T_ICONC, col.size[0], col.size[1], y0, bytes(raw), "boot")]   # 'BOOT'
+
+
 # ------------------------------------------------------------------ font
 def build_font(path, size, first=32, count=96, bdf=False):
     if bdf:
@@ -190,7 +202,7 @@ def pack(entries):
 
 
 def default_entries(font_path=None, font_size=34):
-    e = build_icons() + osd_entries()
+    e = build_icons() + osd_entries() + boot_entry()
     fp = font_path or os.path.join(HERE, "..", "assets", "fonts", "Inter-Bold.otf")
     fdata, lh = build_font(fp, font_size)
     e.append((KEY_FONT, T_FONT, 0, lh, 0, fdata, "font"))

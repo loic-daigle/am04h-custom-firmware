@@ -40,6 +40,9 @@ SYSTEM = [
     (0x1bb9e, 0x19a7c, "hk_menu_pagedraw"),
     (0x1bbb8, 0x19a7c, "hk_menu_pagedraw"),
     (0x1bc5a, 0x19a7c, "hk_menu_pagedraw"),
+    (0x1c74a, 0x8c88, "hk_boot_post"),     # boot screen: ours, drawn into the logo frame
+    (0x1b2e4, 0x11d48, "hk_defaults"),     # Setup > Default setting: + our defaults
+    (0x1280e, 0x11d48, "hk_defaults"),     # first boot / damaged settings: + our defaults
     (0x1615e, 0x15564, "hk_pb_name"),
     (0x168f8, 0x8c88, "hk_hdmi_nofile_post"),  # HDMI playback with no file: black, not a blue panel     # playback: file name over the picture
     (0x12ae6, 0x15564, "hk_upg_text"),    # firmware update screen: texts
@@ -78,8 +81,8 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/modmenu.c",
-           "features/freeze.c", "features/debug.c", "screens.c", "menu.c"]
+           "features/features.c", "features/crosshair.c",
+           "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":
     s = sites(); print(len(s))

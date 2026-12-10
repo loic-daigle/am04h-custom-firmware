@@ -16,7 +16,9 @@ button press, and keep our own settings.
 | `src/sdk/system.c` | system hooks: frame present, key table, settings |
 | `src/menu.c` | **our menu**: the tabs, their items, their order and names in one table (see "Editing the menu") |
 | `src/ui_menu.c` | menu skin: stock menus redrawn at 1.5× (shapes in code, icons + font from the pack); also draws our pages |
-| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `modmenu.c` (hold UP: open the menu on Tools), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
+| `src/defaults.c` | our defaults, written on top of the firmware's ("Default setting", first boot): one line per setting |
+| `VERSION` | firmware version shown on the boot screen |
+| `src/features/` | features: `crosshair.c` (crosshair + grid), `freeze.c` (freeze), `features.c` (the list), `mod.h` (setting slots, button names, theme) |
 | `src/strings.c` | **text overrides**: change any stock UI text by its id (`docs/strings_en.txt`) |
 | `src/osd.c` | live-view status icons redrawn at full resolution (replaces `0x5D9C`) |
 | `hooks.py` | every hooked call site + the source list |
@@ -55,7 +57,7 @@ button press, and keep our own settings.
 
 `src/menu.c` holds the whole menu as a table. Each visit shows the page of the mode it was opened
 from (Video / Photo / Playback), then **Tools**, then **Setup**; MODE steps through them and leaves
-after the last one (hold MODE also leaves). Hold UP in the live view opens it on Tools.
+after the last one (hold MODE also leaves).
 
 ```c
 static const item_t video[] = { S(5, 0x155d2c), S(6, 0x154d2c), S(7, 0x153d2c) };   /* stock items */

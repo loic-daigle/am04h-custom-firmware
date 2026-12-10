@@ -43,10 +43,16 @@ typedef struct {
 #define C_TABICO RGB(140, 225, 255)
 
 /* ------------------------------------------------------------------ transform */
-#define OX 112
-static inline int TX(int x) { return (x - UI_X0) * 5 / 2 + OX; }
-static inline int TY(int y) { return (y - UI_Y0) * 5 / 2; }
-static inline int TS(int v) { return (v * 5 + 1) / 2; }
+#ifndef SC_NUM                      /* menu scale = SC_NUM / SC_DEN (build option) */
+#define SC_NUM 5
+#define SC_DEN 2
+#endif
+#define OX ((CANVAS_W - 320 * SC_NUM / SC_DEN) / 2)
+#define OY ((CANVAS_H - 240 * SC_NUM / SC_DEN) / 2)
+static inline int TX(int x) { return (x - UI_X0) * SC_NUM / SC_DEN + OX; }
+static inline int TY(int y) { return (y - UI_Y0) * SC_NUM / SC_DEN + OY; }
+static inline int TS(int v) { return (v * SC_NUM + SC_DEN - 1) / SC_DEN; }
+#define R(v) ((v) * SC_NUM * 2 / (SC_DEN * 5) > 0 ? (v) * SC_NUM * 2 / (SC_DEN * 5) : 1)   /* radius designed at 2.5x */
 static int in_window(int x, int y)
 {
     return x >= UI_X0 - 8 && x < UI_X0 + 320 && y >= UI_Y0 - 8 && y < UI_Y0 + 240;
@@ -199,7 +205,7 @@ static void draw_text(const uint8_t *s, int X, int Ycell, uint16_t col)
 {
     const uint8_t *data = font + 8 + F_COUNT * sizeof(glyph_t);
     int cap = F_ASC * 72 / 100;                    /* cap height ~ 0.72 ascent */
-    int base = Ycell + 14 + cap / 2;               /* old caps centre: cell row ~5.5 -> 14 px */
+    int base = Ycell + 11 * SC_NUM / (2 * SC_DEN) + cap / 2;   /* old caps centre: cell row ~5.5 */
     for (; *s; s++) {
         const glyph_t *g = glyph(*s);
         const uint8_t *p = data + g->off;
@@ -239,10 +245,10 @@ static void scratch_present(int x, int y, int w, int h)
     int X = TX(x), Y = TY(y), W = TS(w), H = TS(h);
     if (h > SCR_ROWS) h = SCR_ROWS;
     for (int dy = 0; dy < H; dy++) {
-        int sy = dy * 2 / 5;
+        int sy = dy * SC_DEN / SC_NUM;
         if (sy >= h || (unsigned)(Y + dy) >= CANVAS_H) continue;
         for (int dx = 0; dx < W; dx++) {
-            int sx = dx * 2 / 5;
+            int sx = dx * SC_DEN / SC_NUM;
             if (sx >= w || (unsigned)(X + dx) >= CANVAS_W) continue;
             uint16_t v = scratch[sy * CANVAS_W + sx];
             if (v != KEY565) cv[(Y + dy) * CANVAS_W + X + dx] = v;
@@ -262,23 +268,23 @@ static int draw_sprite(const char *name, fw_desc_t *d)
     int X = TX(d->x), Y = TY(d->y), W = TS(d->w), H = TS(d->h);
     if (streq(name, "BACKGROUND.GPZP")) {
         /* v7e layout x2.5: panel, header card 4 px from the top/sides, flat-top footer band */
-        rrect(OX, TY(186), 800, TY(415) - TY(186), 30, C_BG);
-        rrect(TX(392), TY(190), TS(312), TS(39), 25, C_CARD);
-        fill(OX, TY(381), 800, TY(400) - TY(381), C_CARD);
-        rrect(OX, TY(381), 800, TY(415) - TY(381), 30, C_CARD);
-        fill(OX, TY(381), 800, 40, C_CARD);
+        rrect(OX, TY(186), TS(320), TY(415) - TY(186), R(30), C_BG);
+        rrect(TX(392), TY(190), TS(312), TS(39), R(25), C_CARD);
+        fill(OX, TY(381), TS(320), TY(400) - TY(381), C_CARD);
+        rrect(OX, TY(381), TS(320), TY(415) - TY(381), R(30), C_CARD);
+        fill(OX, TY(381), TS(320), TS(16), C_CARD);
         return 1;
     }
-    if (streq(name, "SELECTBAR_LONG.GPZP")) { rrect(X, Y, W, TS(31), 20, C_ACCENT); return 1; }
-    if (streq(name, "SELECTBAR_MIDD.GPZP")) { rrect(X, Y, W, TS(22), 20, C_ACCENT); return 1; }
+    if (streq(name, "SELECTBAR_LONG.GPZP")) { rrect(X, Y, W, TS(31), R(20), C_ACCENT); return 1; }
+    if (streq(name, "SELECTBAR_MIDD.GPZP")) { rrect(X, Y, W, TS(22), R(20), C_ACCENT); return 1; }
     if (streq(name, "TOPBAR.GPZP")) {
-        rrect_outline(X + TS(3), Y + TS(7), TS(45), TS(25), 20, 5, C_ACCENT, C_TINT);
+        rrect_outline(X + TS(3), Y + TS(7), TS(45), TS(25), R(20), R(5), C_ACCENT, C_TINT);
         return 1;
     }
-    if (streq(name, "SELECTBOX_SUB.GPZP")) { rrect_outline(X, Y, W, H, 30, 3, C_TRACK, C_CARD); return 1; }
-    if (streq(name, "INSERTSDC.GPZP")) { rrect(X, Y, W, H, 25, C_CARD); return 1; }
+    if (streq(name, "SELECTBOX_SUB.GPZP")) { rrect_outline(X, Y, W, H, R(30), R(3), C_TRACK, C_CARD); return 1; }
+    if (streq(name, "INSERTSDC.GPZP")) { rrect(X, Y, W, H, R(25), C_CARD); return 1; }
     if (streq(name, "YEAR_SELECTBAR.GPZP") || streq(name, "DAY_SELECTBAR.GPZP")) {
-        rrect(X, Y, W, H, 20, C_ACCENT);
+        rrect(X, Y, W, H, R(20), C_ACCENT);
         return 1;
     }
     return 0;
@@ -349,7 +355,9 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
 {
     if (!in_window(td->x, td->y) || !font_ok()) return fw_text2(canvas, td, mode);
     cv = canvas;
-    draw_text((const uint8_t *)td->str, TX(td->x), TY(td->y), map_color(td->color));
+    /* footer page number: the firmware puts it ~5 px above the footer icons' centre */
+    int dy = td->y >= UI_Y0 + 190 ? TS(5) : 0;
+    draw_text((const uint8_t *)td->str, TX(td->x), TY(td->y) + dy, map_color(td->color));
     return 0;
 }
 
@@ -361,7 +369,7 @@ int hk_measure(fw_text_t *td, uint16_t *wh)
     if (!s) return -1;
     int w = text_width(s);
     fw_free(s);
-    wh[0] = (uint16_t)((w * 2 + 4) / 5 + 2);
+    wh[0] = (uint16_t)((w * SC_DEN + SC_NUM - 1) / SC_NUM + 2);
     wh[1] = 21;
     return 0;
 }

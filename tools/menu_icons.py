@@ -31,6 +31,9 @@ MENU_ICONS = {o + SHIFT: n for o, n in {
     0xF0210: "resolution", 0xEF210: "exposure", 0xEE210: "date_tag", 0xE7A10: "date_time",
     0xE7210: "auto_off", 0xE6A10: "screen_protect", 0xE5210: "language", 0xE4210: "light_freq",
     0xE9210: "line_assist", 0xE3A10: "format", 0xE3210: "default", 0xE2A10: "version",
+    # playback / photo menus (stock icons found by tracing the emulator)
+    0xE8210: "protect", 0xE8A10: "delete", 0xEA210: "iso", 0xEB210: "sharpness",
+    0xEBA10: "quality", 0xEC210: "burst",
 }.items()}
 TAB_ICONS = {o + SHIFT: n for o, n in {0xF0A10: "setup_tab", 0xF1A10: "camera_photo", 0xF2210: "camera_video"}.items()}
 FOOTER_ICONS = {o + SHIFT: n for o, n in {
@@ -219,11 +222,55 @@ def g_setup(g):        # Lucide "settings" gear
     g.erase("circle", C, C, 3.2)
 
 
+def g_protect(g):      # Lucide "key-round"
+    g.circle((11.5, 20.5), 4, 2)
+    g.line([(14.5, 17.5), (23, 9)])
+    g.line([(19.5, 12.5), (22, 15)])
+    g.line([(22, 10), (24.5, 12.5)])
+
+
+def g_delete(g):       # Lucide "trash-2"
+    g.line([(8, 11), (24, 11)])
+    g.line([(13, 11), (13, 8.5), (19, 8.5), (19, 11)])
+    g.line([(10, 11), (11, 24), (21, 24), (22, 11)])
+    g.line([(14, 15), (14, 20)], 1.8)
+    g.line([(18, 15), (18, 20)], 1.8)
+
+
+def g_iso(g):          # "ISO" in a rounded frame
+    g.rrect((6.5, 9.5, 25.5, 22.5), 3, 2)
+    f = _font(8.5)
+    g.dw.text((g.s(C), g.s(C + 0.3)), "ISO", font=f, fill=255, anchor="mm")
+
+
+def g_sharpness(g):    # Lucide "sparkle"
+    pts = []
+    for i in range(8):                       # 4-point star, concave sides
+        a = i / 8 * 2 * math.pi - math.pi / 2
+        r = 8.8 if i % 2 == 0 else 2.6
+        pts.append((C + r * math.cos(a), C + r * math.sin(a)))
+    g.line(pts + [pts[0]], 2)
+
+
+def g_quality(g):      # Lucide "image"
+    g.rrect((7.5, 8.5, 24.5, 23.5), 2.5, 2)
+    g.circle((12.5, 13.5), 1.8, fill=True)
+    g.line([(8.5, 22), (15, 16), (19, 19.5), (24, 15)], 1.9)
+
+
+def g_burst(g):        # Lucide "layers" (burst = stack of frames)
+    g.line([(C, 7.5), (24.5, 12), (C, 16.5), (7.5, 12), (C, 7.5)], 1.9)
+    g.line([(7.5, 16), (C, 20.5), (24.5, 16)], 1.9)
+    g.line([(7.5, 20), (C, 24.5), (24.5, 20)], 1.9)
+
+
 MENU_GLYPHS = {
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,
     "version": g_version, "setup_tab": g_setup,
+    "protect": g_protect, "delete": g_delete, "iso": g_iso, "sharpness": g_sharpness,
+    "quality": g_quality, "burst": g_burst,
 }
 
 

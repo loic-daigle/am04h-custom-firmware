@@ -9,6 +9,7 @@ Steps (each one checked by the tools; nothing is written outside the regions the
  3. theme sprites  tools/theme_openscope.py      (sub-menu box, insert-SD card, date chips ...)
  4. v7e layout     tools/build_v7e.py            (icons in the code, background, tab chip,
                                                   selection bars, Spleen 8x16 font)
+ 5. v8 menus       mod/inject.py + mod/src/ui_b.c (full-resolution menus at 1.5x, asset pack)
 """
 import os
 import shutil
@@ -37,8 +38,17 @@ def main():
     run(os.path.join(T, "theme_openscope.py"), s2, os.path.join(work, "theme"))
     full = os.path.join(out, "FW_full.bin")
     run(os.path.join(T, "build_v7e.py"), os.path.join(work, "theme", "dump_theme.bin"), full)
-    shutil.copy(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"), os.path.join(out, "gp_cardvr_upgrade.bin"))
     os.remove(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"))
+    # 5. our code: high-resolution menus at 1.5x (mod/, asset pack at flash 0x109000)
+    pack = os.path.join(work, "modpack.bin")
+    run(os.path.join(HERE, "mod", "assetpack.py"), pack, "1.5")
+    hooks = subprocess.run([sys.executable, os.path.join(HERE, "mod", "hooks_b.py")], check=True,
+                           capture_output=True, text=True).stdout.splitlines()[-1].split()
+    v7e = os.path.join(work, "v7e_full.bin")
+    shutil.move(full, v7e)
+    run(os.path.join(HERE, "mod", "inject.py"), v7e, full, os.path.join(HERE, "mod", "src", "ui_b.c"),
+        *hooks, "--assets", pack, "-D", "SC_NUM=3", "-D", "SC_DEN=2")
+    shutil.copy(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"), os.path.join(out, "gp_cardvr_upgrade.bin"))
     print("\ndone: out/FW_full.bin (flashrom) and out/gp_cardvr_upgrade.bin (SD card root)")
 
 

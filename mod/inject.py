@@ -71,12 +71,12 @@ def bl_encode(at, target, kind="bl"):
     return struct.pack("<HH", h1, h2)
 
 
-def compile_blob(sources, keep=()):
+def compile_blob(sources, keep=(), defines=()):
     tmp = tempfile.mkdtemp()
     objs = []
     for s in sources:
         o = os.path.join(tmp, os.path.basename(s) + ".o")
-        subprocess.run(["arm-none-eabi-gcc", *CFLAGS, "-I", HERE, "-c", s, "-o", o], check=True)
+        subprocess.run(["arm-none-eabi-gcc", *CFLAGS, *[f"-D{d}" for d in defines], "-I", HERE, "-c", s, "-o", o], check=True)
         objs.append(o)
     elf = os.path.join(tmp, "mod.elf")
     subprocess.run(["arm-none-eabi-gcc", "-mcpu=cortex-m4", "-mthumb", "-nostdlib", "-T",
@@ -100,13 +100,14 @@ def main():
     ap.add_argument("base"); ap.add_argument("out"); ap.add_argument("sources", nargs="+")
     ap.add_argument("--hook", action="append", default=[])
     ap.add_argument("--expect", action="append", default=[])
+    ap.add_argument("-D", dest="defines", action="append", default=[], help="C define, e.g. SC_NUM=3")
     ap.add_argument("--assets", help="asset pack written to flash 0x109000 (outside the app area)")
     a = ap.parse_args()
 
     fw = open(a.base, "rb").read()
     stock, used = gpzp_decompress(fw, CODE_AT)
     code = bytearray(stock)
-    blob, syms, elf, hdr = compile_blob(a.sources, keep=sorted({h.split('=')[1] for h in a.hook}))
+    blob, syms, elf, hdr = compile_blob(a.sources, keep=sorted({h.split('=')[1] for h in a.hook}), defines=a.defines)
     bss_end = max((v for k, v in syms.items() if k in ("__bss_end__",)), default=0)
     end = CAVE_START + len(blob)
     print(f"blob {len(blob)} bytes at {CAVE_START:#x}-{end:#x} (cave free {CAVE_END - CAVE_START})")

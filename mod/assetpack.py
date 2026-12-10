@@ -163,7 +163,9 @@ def default_entries(font_path=None, font_size=34):
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/modpack.bin"
-    ents = default_entries()
+    if len(sys.argv) > 2:                      # menu scale, e.g. 1.5
+        SCALE = float(sys.argv[2])
+    ents = default_entries(font_size=int(round(34 * SCALE / 2.5)))
     blob = pack(ents)
     open(out, "wb").write(blob)
     raw = sum(len(e[5]) for e in ents)

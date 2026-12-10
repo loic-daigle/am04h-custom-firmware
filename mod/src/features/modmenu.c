@@ -11,9 +11,11 @@ typedef struct { const char *label; uint8_t slot, n; const char *const *vals; } 
 static const char *const v_cross[] = {"Small", "Off", "Large", "Full"};
 static const char *const v_grid[] = {"Off", "Thirds", "Fine"};
 static const char *const v_onoff[] = {"On", "Off"};
+static const char *const v_osd[] = {"Hi-res", "Stock", "Hidden"};
 static const item_t items[] = {
     {"Crosshair", CFG_CROSS, 4, v_cross},
     {"Grid", CFG_GRID, 3, v_grid},
+    {"Status icons", CFG_OSD, 3, v_osd},
     {"Key display", CFG_KEYHUD, 2, v_onoff},
 };
 #define N_ITEMS (int)(sizeof(items) / sizeof(items[0]))

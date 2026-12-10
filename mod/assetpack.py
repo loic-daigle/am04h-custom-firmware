@@ -8,6 +8,7 @@ Pack format (little endian), stored in flash at PACK_FLASH (outside the app area
 
 Types:
   1 ICON2  : w*h bytes, high nibble = white coverage, low nibble = tile/outline (black) coverage
+  3 ICONC  : w*h * 3 bytes: u16 RGB565, u8 alpha 0..16 (colour icons with their own halo: live-view OSD)
   2 FONT   : u16 line_h, u16 ascent, u16 first, u16 count, then count * {u8 w,h; s8 xoff,yoff; u8 adv,0; u16 0;
              u32 off} glyph records, then 4-bit alpha rows (2 px per byte, rows padded to bytes)
 Keys: icons = RAM address of the stock 32x32 icon (what the firmware passes to blit),
@@ -28,7 +29,7 @@ PACK_FLASH = 0x109000
 PACK_MAX = 0x140000 - PACK_FLASH
 DATA_IMG, DATA_RAM = 0xBA4A4, 0x120000
 SCALE = 2.5
-T_ICON2, T_FONT = 1, 2
+T_ICON2, T_FONT, T_ICONC = 1, 2, 3
 KEY_FONT = 0x544E4F46
 
 
@@ -106,6 +107,30 @@ def build_icons():
     return out
 
 
+# ------------------------------------------------------------------ live-view OSD (colour icons)
+def osd_entries():
+    import osd_icons as O
+    O.SIZE = int(round(32 * SCALE))
+    designs = {
+        0x15B52C: lambda: O.battery(0), 0x15AD2C: lambda: O.battery(1), 0x15A52C: lambda: O.battery(2),
+        0x159D2C: lambda: O.battery(3), 0x15952C: O.charging,
+        0x141D2C: lambda: O.sd("ok"), 0x14152C: lambda: O.sd("missing"), 0x140D2C: lambda: O.sd("locked"),
+        0x15752C: O.camera_photo, 0x157D2C: O.camera_video, 0x129E2C: O.camera_video, 0x156D2C: O.playback,
+        0x143D2C: O.record_dot, 0x15BD2C: O.play, 0x158D2C: O.pause,
+    }
+    out = []
+    for key, fn in designs.items():
+        col, a = fn()
+        raw = bytearray()
+        for y in range(col.size[1]):
+            for x in range(col.size[0]):
+                r, g, b = col.getpixel((x, y))
+                v = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
+                raw += struct.pack("<HB", v, (a.getpixel((x, y)) * 16 + 127) // 255)
+        out.append((key, T_ICONC, col.size[0], col.size[1], 0, bytes(raw), f"osd_{key:x}"))
+    return out
+
+
 # ------------------------------------------------------------------ font
 def build_font(path, size, first=32, count=96, bdf=False):
     if bdf:
@@ -154,7 +179,7 @@ def pack(entries):
 
 
 def default_entries(font_path=None, font_size=34):
-    e = build_icons()
+    e = build_icons() + osd_entries()
     fp = font_path or os.path.join(HERE, "..", "assets", "fonts", "Inter-Bold.otf")
     fdata, lh = build_font(fp, font_size)
     e.append((KEY_FONT, T_FONT, 0, lh, 0, fdata, "font"))

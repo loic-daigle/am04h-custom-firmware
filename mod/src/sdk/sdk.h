@@ -54,10 +54,12 @@ void g_circle16(uint16_t *fb, int cx, int cy, int r16, int t16, uint16_t c, int 
 /* ------------------------------------------------------------------ assets */
 #define T_ICON2 1
 #define T_FONT 2
+#define T_ICONC 3
 #define KEY_FONT 0x544E4F46u
 typedef struct { uint32_t key; uint16_t type, w, h, extra; uint32_t off, csize, usize; } pent_t;
 const pent_t *asset(uint32_t key, const uint8_t **data);   /* 0 if missing or busy (other task loading) */
 void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white, uint16_t black);
+void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int a);   /* colour icon */
 int  font_ok(void);
 int  font_ascent(void);
 int  g_text_width(const char *s);

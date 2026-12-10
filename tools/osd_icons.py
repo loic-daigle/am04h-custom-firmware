@@ -23,6 +23,7 @@ CODE_SLOT_END = 0x7D000          # stay inside the stock code footprint (stock s
 KEY = 0x8C71                     # transparent colour
 W = H = 32
 SS = 8                           # supersampling
+SIZE = 32                        # render size of Icon() (assetpack sets 48 for the 1.5x OSD)
 
 # OpenScope palette (ui_palette.h)
 WHITE = (243, 245, 249)
@@ -42,15 +43,16 @@ ICONS = {o + SHIFT: n for o, n in {  # offset in decompressed code -> name
 class Icon:
     """Draw strokes twice: a wide dark halo, then the coloured stroke on top."""
 
-    def __init__(self):
-        self.col = Image.new("RGB", (W * SS, H * SS), HALO)
-        self.alpha = Image.new("L", (W * SS, H * SS), 0)      # halo coverage (what is opaque)
+    def __init__(self, size=None):
+        self.n = size or SIZE                    # output size in px; designs use 32-unit coordinates
+        self.col = Image.new("RGB", (self.n * SS, self.n * SS), HALO)
+        self.alpha = Image.new("L", (self.n * SS, self.n * SS), 0)      # halo coverage (what is opaque)
         self.dc = ImageDraw.Draw(self.col)
         self.da = ImageDraw.Draw(self.alpha)
         self.ops = []
 
     def s(self, v):
-        return v * SS
+        return v * SS * self.n / 32
 
     def rrect(self, box, r, colour, width=2, fill=None):
         self.ops.append(("rrect", box, r, colour, width, fill))
@@ -102,8 +104,8 @@ class Icon:
             self._draw(self.da, op, True)
         for op in self.ops:
             self._draw(self.dc, op, False)
-        col = quantize(self.col.resize((W, H), Image.BOX))
-        a = self.alpha.resize((W, H), Image.BOX)
+        col = quantize(self.col.resize((self.n, self.n), Image.BOX))
+        a = self.alpha.resize((self.n, self.n), Image.BOX)
         return col, a
 
 
@@ -228,6 +230,33 @@ def charging():
     ic.rrect((3, 9, 26, 23), 3, WHITE, 2)
     ic.rrect((27, 13, 29, 19), 1, WHITE, 1, fill=WHITE)
     ic.poly([(17.5, 11), (9.5, 17.2), (14.5, 17.2), (12.5, 22), (20.5, 15), (15.5, 15)], GREEN, 0, fill=GREEN)
+    return ic.render()
+
+
+def record_dot():
+    ic = Icon()
+    ic.circle((16, 16), 7, RED, 0, fill=RED)
+    return ic.render()
+
+
+def play():
+    ic = Icon()
+    ic.poly([(11, 8), (25, 16), (11, 24)], WHITE, 2, fill=WHITE)
+    return ic.render()
+
+
+def pause():
+    ic = Icon()
+    ic.rrect((9, 8, 13.5, 24), 1.5, WHITE, 1, fill=WHITE)
+    ic.rrect((18.5, 8, 23, 24), 1.5, WHITE, 1, fill=WHITE)
+    return ic.render()
+
+
+def playback():
+    # Lucide "square-play"
+    ic = Icon()
+    ic.rrect((5, 5, 27, 27), 4, WHITE, 2)
+    ic.poly([(13, 11), (21, 16), (13, 21)], WHITE, 2, fill=WHITE)
     return ic.render()
 
 

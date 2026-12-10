@@ -143,6 +143,21 @@ def main(path, out):
     m = key(4, 3)
     check(0x702c in m, "keys reach the firmware again after closing")
 
+    # live-view status icons: battery, photo mode, SD, record dot visible; hi-res from the pack
+    bits = (1 << 4) | (1 << 5) | (1 << 16) | (1 << 10)
+    u.mem_write(0x169d48 + 0x18, struct.pack('<3I', bits, 0, 0))
+    u.mem_write(0x169d48 + 0x82, b"\xff")
+    shot5 = show()
+    def dark_or_white(x, y):
+        v = struct.unpack_from('<H', shot5, (y * W + x) * 2)[0]
+        return v
+    # battery slot 4 at (974,553) 32 px -> 48 px at x = 1024-(1024-974-32)*1.5-48 = 949, y = 600-(600-553-32)*1.5-48 = 529
+    bat = sum(1 for y in range(529, 577) for x in range(949, 997)
+              if struct.unpack_from('<H', shot5, (y * W + x) * 2)[0] in (0xF79E,) or
+                 struct.unpack_from('<H', shot5, (y * W + x) * 2)[0] < 0x1000)
+    check(bat > 150, f"hi-res battery icon drawn ({bat} icon px)")
+    u.mem_write(0x169d48 + 0x82, b"\x00")
+
     # picture: frame 1 (crosshair) and frame 2 (HUD) side by side, halves
     def png(b):
         im = Image.new('RGB', (W, H))
@@ -152,8 +167,9 @@ def main(path, out):
                 v = struct.unpack_from('<H', b, (y * W + x) * 2)[0]
                 px[x, y] = ((v >> 11) << 3, ((v >> 5) & 63) << 2, (v & 31) << 3)
         return im
-    sheet = Image.new('RGB', (W, H * 3 + 20), (255, 255, 255))
+    sheet = Image.new('RGB', (W, H * 4 + 30), (255, 255, 255))
     sheet.paste(png(shot1), (0, 0)); sheet.paste(png(shot2), (0, H + 10)); sheet.paste(png(shot3), (0, 2 * H + 20))
+    sheet.paste(png(shot5), (0, 3 * H + 30))
     sheet.save(out)
     errs = [l for l in s.log if 'rror' in l or 'fail' in l.lower()]
     print("firmware log:", [l.strip() for l in s.log][-8:])

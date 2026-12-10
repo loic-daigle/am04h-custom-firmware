@@ -77,6 +77,13 @@ void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint
         }
 }
 
+void g_iconc(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, int a)
+{
+    for (int j = 0; j < e->h; j++)
+        for (int i = 0; i < e->w; i++, d += 3)
+            if (d[2]) g_blend(fb, x + i, y + j, (uint16_t)(d[0] | d[1] << 8), d[2] * a / 16);
+}
+
 /* ------------------------------------------------------------------ font */
 typedef struct { uint8_t w, h; int8_t xo, yo; uint8_t adv, _p; uint16_t _q; uint32_t off; } glyph_t;
 static const uint8_t *font;

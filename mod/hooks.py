@@ -14,7 +14,12 @@ SYSTEM = [
     (0x82e4, 0x5d9c, "hk_osd"),
     (0x82ea, 0x5fec, "hk_dynosd"),     # 0x81BC: text badges (resolution, speed...): our font
     (0x13296, 0x154e0, "hk_dyn_text"),   # text badge made from a string id: remember the text
-    (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string        # 0x81BC: live-view status icons
+    (0x132f4, 0x15564, "hk_dyn_text2"),  # text badge made from a raw string
+    (0x130e6, 0x154e0, "hk_dyn_text"),   # message box text (0x13064)
+    (0x131e0, 0x154e0, "hk_dyn_text"),   # message box text (0x13130, connect to PC)
+    (0x8232, 0x60f4, "hk_flags"),        # 0x60F4 wrapper (drops the stock blue panel)
+    (0x65e2, 0x6038, "hk_msgbox"),       # 0x60F4 mode 3: the message box, centred
+    (0x66c2, 0x5f58, "hk_msgbox2"),      # same, other branch ([0x169D48]==1)        # 0x81BC: live-view status icons
     (0x82c2, 0x73d4, "hk_timer"),      # 0x81BC: recording timer
     (0x82d6, 0x7e38, "hk_stamp"),      # 0x81BC: date / time stamp
 ]

@@ -73,6 +73,9 @@ class Recorder:
             if name in syms:
                 self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, n: self.on_fallback(n), user_data=name,
                                 begin=syms[name] & ~1, end=syms[name] & ~1)
+        for a, what in ((0x6038, "stock message box"), (0x5F58, "stock message box"), (0x6674, "stock blue panel")):
+            self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, w: self.items.append(
+                {"k": "fallback", "what": w, "box": (0, 0, 0, 0), "fb": None}), user_data=what, begin=a, end=a)
         for name, fn in hooks.items():
             a = syms[name] & ~1
             self.u.hook_add(UC_HOOK_CODE, lambda uc, addr, sz, f: f(), user_data=fn, begin=a, end=a)
@@ -223,6 +226,8 @@ def scenarios():
                         ("Live recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1))),
                         ("Live grid + large crosshair", lambda lv: (lv.icons(4, 5, 16), lv.cfg(0, 2), lv.cfg(1, 1))),
                         ("Live freeze", "freeze")] + \
+                       [(f"Message {sid}", lambda lv, sid=sid: (lv.icons(4, 6, 16), lv.cfg(0, 1), lv.message(sid)))
+                        for sid in (136, 142, 153)] + \
                        [(f"Mod menu row {k}", lambda lv, k=k: (lv.icons(4, 5, 16), lv.key(5, 40), [lv.key(4, 3) for _ in range(k)]))
                         for k in range(7)]:
         out.append((name, ("live", setup)))

@@ -24,6 +24,7 @@ static void grid(uint16_t *fb, int n, int t16, uint16_t c, int a)
 static void frame(uint16_t *fb, int state)
 {
     if (state != ST_VIDEO && state != ST_PHOTO) return;
+    if (((volatile uint8_t *)0x169D48)[0x28] == 3) return;   /* a message card is up */
     int g = cfg_get(CFG_GRID);
     if (g) {
         int n = g == 1 ? 3 : 8;

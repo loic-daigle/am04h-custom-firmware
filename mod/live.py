@@ -97,6 +97,14 @@ class Live:
             if a == 0x53000000:
                 self.s.call(0x6b35, rec)
 
+    def message(self, sid, color=0xFFFF):
+        """Show a stock message box (0x13064: string id, colour) like the display task does."""
+        n = len(self.s.posted)
+        self.s.call(0x13065, sid, color, max_insn=50_000_000)
+        for a, rec in self.s.posted[n:]:
+            if a == 0x50000000:
+                self.s.call(0x6b05, rec)
+
     def key(self, i, dur=3):
         """Press key i (dur < 40) or hold it (dur = 40), through the wrapped firmware handler."""
         n = len(self.sent)

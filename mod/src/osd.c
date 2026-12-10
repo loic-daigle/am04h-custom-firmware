@@ -229,3 +229,42 @@ void hk_dynosd(uint16_t *fb)
             }
     }
 }
+
+/* ------------------------------------------------------------------ message boxes
+ * Short messages ("Please insert SD card", "SD card full", "Battery low", "Protected"...):
+ * 0x13064(string id, colour) and 0x13130 render the text with the stock font into a buffer
+ * (text at 0x130E6 / 0x131E0), send it with message 0x50000000 (0x6B04: mode 3 at +0x28,
+ * {w, h, img} at +0x84) and 0x60F4 blits it at the screen centre with 0x6038 (at 0x65E2).
+ * We remember the text (same table as the badges) and draw a card in our font instead. */
+typedef void (*blitfn_t)(uint16_t *fb, const uint16_t *img, void *desc);
+
+static void msgbox(uint16_t *fb, const uint16_t *img, void *desc, blitfn_t stock)
+{
+    int mode = cfg_get(CFG_OSD);
+    const dyntext_t *t = dyn_find(img);
+    if (mode == 1 || !t || !t->s[0] || !font_ok()) { stock(fb, img, desc); return; }
+    int asc = font_ascent();
+    int tw = g_text_width(t->s), w = tw + asc * 4, h = asc * 3;
+    if (w > FB_W - 64) w = FB_W - 64;
+    int x = (FB_W - w) / 2, y = (FB_H - h) / 2;
+    g_rrect(fb, x - 2, y - 2, w + 4, h + 4, 20, C_TRACK, 16);       /* hairline edge */
+    g_rrect(fb, x, y, w, h, 18, C_BG, 16);
+    g_text(fb, t->s, (FB_W - tw) / 2, y + h / 2 + asc * 36 / 100,
+           t->color == 0xFFFF || t->color == 0 ? C_TEXT : t->color, 16);
+}
+
+/* two blitters depending on [0x169D48] (LCD vs other output) */
+void hk_msgbox(uint16_t *fb, const uint16_t *img, void *desc)  { msgbox(fb, img, desc, (blitfn_t)0x6039); }
+void hk_msgbox2(uint16_t *fb, const uint16_t *img, void *desc) { msgbox(fb, img, desc, (blitfn_t)0x5F59); }
+
+/* Wraps 0x60F4 (called at 0x8232). When we will draw the message card ourselves,
+ * drop the stock blue panel flag ([0x169DCB], painted at 0x6664) so it never shows. */
+void hk_flags(uint16_t *fb)
+{
+    volatile uint8_t *st = (volatile uint8_t *)0x169D48;
+    if (st[0x28] == 3 && st[0x83] && cfg_get(CFG_OSD) != 1 && font_ok()) {
+        const dyntext_t *t = dyn_find(*(const void *const *)0x169DD0);
+        if (t && t->s[0]) st[0x83] = 0;
+    }
+    ((void (*)(uint16_t *))0x60F5)(fb);
+}

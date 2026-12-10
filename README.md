@@ -30,12 +30,12 @@ See [`mod/README.md`](mod/README.md) for the code and [`docs/STATUS.md`](docs/ST
 
 | Path | What |
 |---|---|
-| `firmware/FW_v24_full.bin` | **v24**: current build (our code, see `mod/`). Full 2 MB image, for flashrom |
+| `firmware/FW_v25_full.bin` | **v25**: current build (our code, see `mod/`). Full 2 MB image, for flashrom |
 | `firmware/FW_v7e_full.bin` | v7e: stock-size menus (graphics only) |
 | `firmware/gp_cardvr_upgrade.bin` | Same firmware for the SD-card updater (first 0x1A7000 bytes) |
 | `firmware/stock_dump.bin` | Original flash dump (restore) |
 | `firmware/CALIB_full.bin` | Calibration build: grid background and coloured sprites, used to measure the layout |
-| `build.py` | Rebuilds `FW_full.bin` from a stock dump (reproduces `FW_v24_full.bin` byte for byte) |
+| `build.py` | Rebuilds `FW_full.bin` from a stock dump (reproduces `FW_v25_full.bin` byte for byte) |
 | `tools/` | Firmware tools (see below) |
 | `flash/layout.txt` | flashrom layout with one region per resource |
 | `arduino/` | Arduino Uno SPI programmer: serprog sketch, frser-duino hex, status-register clearer |

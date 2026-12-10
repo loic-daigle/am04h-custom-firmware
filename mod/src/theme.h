@@ -24,6 +24,9 @@
 #define C_SELICO RGB(90, 200, 250)     /* selected row: glyph colour on its dark tile */
 #define C_TABICO RGB(140, 225, 255)    /* active tab glyph */
 
+/* ---- menus (old 320x240 units, scaled by UI_SCALE) */
+#define TAB_CHIP_H 30                  /* height of the active tab chip in the header (stock art: 25) */
+
 /* ---- overlays */
 #define C_LINE   RGB(255, 255, 255)    /* crosshair / grid lines */
 #define C_HALO   RGB(0, 0, 0)          /* their halo */

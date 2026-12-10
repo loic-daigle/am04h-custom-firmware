@@ -115,6 +115,7 @@ __attribute__((noinline)) static void scratch_present(int x, int y, int w, int h
  *    above the first pill, between pills and below the last one;
  *  - row icons and labels are centred on their pill, footer icons and text on the footer band. */
 #define HDR_BOTTOM (TY(190) + TS(39))        /* header card: y 190, 39 high */
+#define HDR_MID    (TY(190) + TS(39) / 2)
 #define FTR_TOP    TY(381)                   /* footer band: 381 .. 415 */
 #define FTR_MID    ((TY(381) + TY(415)) / 2)
 #define PILL_H     TS(31)
@@ -186,9 +187,12 @@ static int draw_sprite(const char *name, fw_desc_t *d)
         return 1;
     }
     if (streq(name, "TOPBAR.GPZP")) {
-        rrect_outline(X + TS(3), Y + TS(7), TS(45), TS(25), R(20), R(5), C_ACCENT, C_TINT);
+        /* active tab chip: centred in the header card, tall enough that the icon has room above
+         * and below too (TAB_CHIP_H in theme.h) */
+        int ch = TS(TAB_CHIP_H), cy = HDR_MID;
+        rrect_outline(X + TS(3), cy - ch / 2, TS(45), ch, R(20), R(5), C_ACCENT, C_TINT);
         tab_cx = X + TS(3) + TS(45) / 2;            /* the active tab icon is centred on this chip */
-        tab_cy = Y + TS(7) + TS(25) / 2;
+        tab_cy = cy;
         return 1;
     }
     if (streq(name, "SELECTBOX_SUB.GPZP")) { rrect_outline(X, Y, W, H, R(30), R(3), C_TRACK, C_CARD); return 1; }
@@ -221,6 +225,7 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
         if (d->x == 402 && row_k(d->y) >= 0)                                                   /* row icon */
             Y = row_top(row_k(d->y)) + PILL_H / 2 - (iy0 + iy1) / 2;
         else if (d->y >= 381) Y = FTR_MID - e->h / 2;                                          /* footer */
+        else if (d->y == 190) Y = HDR_MID - (iy0 + iy1) / 2;                                   /* header tabs */
         if (mode == 3) {                                                 /* active tab: centred on its chip */
             if (tab_cx >= 0) X = tab_cx - (ix0 + ix1) / 2, Y = tab_cy - (iy0 + iy1) / 2;
             g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);

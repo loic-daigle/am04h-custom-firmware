@@ -10,9 +10,12 @@
 extern volatile uint32_t dbg_keys, dbg_orig_in, dbg_orig_out, dbg_last_key, dbg_swallowed, dbg_dropped;
 void menu_debug(int *tab, int *row, int *own);
 
+#ifdef DEBUG_OVERLAY
 static char *hx(char *p, uint32_t v, int n) { for (int i = n - 1; i >= 0; i--) *p++ = "0123456789ABCDEF"[(v >> (4 * i)) & 15]; return p; }
 static char *dec(char *p, uint32_t v) { char t[10]; int n = 0; do t[n++] = (char)('0' + v % 10); while (v /= 10); while (n) *p++ = t[--n]; return p; }
 static char *str(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
+
+#endif
 
 static void frame(uint16_t *fb, int state)
 {

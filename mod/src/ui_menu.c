@@ -326,6 +326,30 @@ int hk_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
     return 0;
 }
 
+/* USB page rows (0x1945D, text at 0x195F8, ids 138 Mass Storage, 139 PC Camera, 140 Charging):
+ * stock has no icons there; we add ours (pack keys 'USB0'..'USB2') like the main pages' rows */
+#define USB_ICON(id) (0x55534230u + (uint32_t)((id) - 138))
+int hk_usb_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
+{
+    int k = row_k(td->y);
+    if (k < 0 || !in_window(td->x, td->y) || cap_on) return hk_text(canvas, td, mode);
+    cv = canvas;
+    if (td->id >= 138 && td->id <= 140) {
+        const uint8_t *data;
+        const pent_t *e = asset_t(USB_ICON(td->id), T_ICON2, &data);
+        if (e) {
+            int ix0, iy0, ix1, iy1;
+            icon_ink(e, data, &ix0, &iy0, &ix1, &iy1);
+            int X = TX(402) + (TS(32) - e->w) / 2, Y = row_top(k) + PILL_H / 2 - (iy0 + iy1) / 2;
+            g_icon2w(cv, e, data, X, Y, td->color == 0x001F ? C_SELTXT : C_TEXT);
+        }
+    }
+    ycell_ovr = ycell_for(row_top(k) + PILL_H / 2);
+    int r = hk_text(canvas, td, mode);
+    ycell_ovr = -1;
+    return r;
+}
+
 /* sub-menu option texts (0x1A390): centred on their slot */
 int hk_sub_text(uint16_t *canvas, fw_text_t *td, uint32_t mode)
 {

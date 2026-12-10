@@ -264,6 +264,26 @@ def g_burst(g):        # Lucide "layers" (burst = stack of frames)
     g.line([(7.5, 20), (C, 24.5), (24.5, 20)], 1.9)
 
 
+def g_usb_storage(g):  # Lucide "hard-drive"
+    g.rrect((5.5, 9, 26.5, 23), 3, 2)
+    g.line([(6.5, 17), (25.5, 17)])
+    g.circle((10.5, 20), 1.2, fill=True)
+    g.circle((14.5, 20), 1.2, fill=True)
+
+
+def g_usb_camera(g):   # Lucide "webcam"
+    g.circle((C, 13.5), 8, 2)
+    g.circle((C, 13.5), 3, 2)
+    g.line([(11, 21.5), (9.5, 26), (22.5, 26), (21, 21.5)])
+
+
+def g_usb_charge(g):   # Lucide "battery-charging": battery + bolt
+    g.line([(12, 10), (7.5, 10), (5.5, 12), (5.5, 21), (7.5, 23), (10, 23)])
+    g.line([(19.5, 23), (23.5, 23), (25.5, 21), (25.5, 12), (23.5, 10), (21.5, 10)])
+    g.line([(28.5, 14), (28.5, 19)])
+    g.line([(17.5, 9), (13.5, 16.5), (18.5, 16.5), (14.5, 24)])
+
+
 MENU_GLYPHS = {
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
@@ -271,6 +291,7 @@ MENU_GLYPHS = {
     "version": g_version, "setup_tab": g_setup,
     "protect": g_protect, "delete": g_delete, "iso": g_iso, "sharpness": g_sharpness,
     "quality": g_quality, "burst": g_burst,
+    "usb_storage": g_usb_storage, "usb_camera": g_usb_camera, "usb_charge": g_usb_charge,
 }
 
 

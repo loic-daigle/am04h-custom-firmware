@@ -100,6 +100,9 @@ def build_icons():
     for off, name in M.FOOTER_ICONS.items():
         items.append((ram(off), name, 32, foot[name]))
     items.append((ram(M.MODE_ICON_AT), "mode_back", 64, None))
+    # icons the stock UI never had (keys outside RAM, see USB_ICON in ui_menu.c)
+    for key, name in ((0x55534230, "usb_storage"), (0x55534231, "usb_camera"), (0x55534232, "usb_charge")):
+        items.append((key, name, 32, lambda n=name: M.menu_icon(n)))
     out = []
     for key, name, wpx, fn in items:
         wl, bl = _layers(fn, wpx) if fn else _mode_back_layers()

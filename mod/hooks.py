@@ -19,6 +19,7 @@ SYSTEM = [
 OVERRIDE = {
     0x199fe: "hk_row_text",                     # row labels of the main pages: label + current value
     0x1a390: "hk_sub_text",                     # sub-menu options: centred on their slot
+    0x195f8: "hk_usb_text",                     # USB page rows: our icons + centred labels
     # date / time editor: our layout of the lines, the selected field, its chip and arrows
     0x1ab18: "hk_dt_text", 0x1ab30: "hk_dt_text", 0x1ab4e: "hk_dt_text", 0x1ab6e: "hk_dt_text",
     0x1ac42: "hk_dt_sel", 0x1ad84: "hk_dt_sel",

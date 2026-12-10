@@ -149,6 +149,39 @@ static int streq(const char *a, const char *b)
 
 static int tab_cx = -1, tab_cy = -1;
 
+/* header tabs: stock slots every 58 from x 397; ours: chip-wide slots with a TAB_GAP between */
+static int tab_x(int x)
+{
+    int k = (x - 397 + 29) / 58;
+    return TX(397) + TS(3) + TS(45) / 2 + k * (TS(45) + TS(TAB_GAP));
+}
+
+/* footer: MODE+back on the left, page number on the right, the arrows and OK in between,
+ * all with the same gap. Stock x: MODE 397, up 527, down 547, OK 599 (old units). */
+#define FT_L  (TX(397) + TS(5))
+#define FT_R  (TX(397 + 296) - TS(9))
+static int ft_has_mode;      /* this page's footer has MODE (main pages); the USB page has not */
+static int ft_ink_left(int x, int w_mode, int w_pair, int w_ok)
+{
+    if (x == 397) ft_has_mode = 1;
+    if (!ft_has_mode) {                                 /* arrows + OK only: centred as a group */
+        int gap = TS(16), ax = (FT_L + FT_R - (w_pair + gap + w_ok)) / 2;
+        if (x == 527) return ax;
+        if (x == 547) return ax + w_pair - w_pair * 22 / 52;
+        if (x == 599) return ax + w_pair + gap;
+        return -1;
+    }
+    char pg[4] = {'0', '/', '0', 0};
+    int page = g_text_width(pg);
+    int gap = (FT_R - page - FT_L - w_mode - w_pair - w_ok) / 3;
+    int ax = FT_L + w_mode + gap, ox = ax + w_pair + gap;
+    if (x == 397) return FT_L;
+    if (x == 527) return ax;
+    if (x == 547) return ax + w_pair - w_pair * 22 / 52;   /* second arrow: right part of the pair */
+    if (x == 599) return ox;
+    return -1;
+}
+
 /* bounds of the visible glyph of an ICON2 (its art is not always centred in its box) */
 static void icon_ink(const pent_t *e, const uint8_t *d, int *x0, int *y0, int *x1, int *y1)
 {
@@ -189,9 +222,10 @@ static int draw_sprite(const char *name, fw_desc_t *d)
     if (streq(name, "TOPBAR.GPZP")) {
         /* active tab chip: centred in the header card, tall enough that the icon has room above
          * and below too (TAB_CHIP_H in theme.h) */
-        int ch = TS(TAB_CHIP_H), cy = HDR_MID;
-        rrect_outline(X + TS(3), cy - ch / 2, TS(45), ch, R(20), R(5), C_ACCENT, C_TINT);
-        tab_cx = X + TS(3) + TS(45) / 2;            /* the active tab icon is centred on this chip */
+        int ch = TS(TAB_CHIP_H), cy = HDR_MID, cx = tab_x(d->x);
+        rrect_outline(cx - TS(45) / 2, cy - ch / 2, TS(45), ch, R(20), R(5), C_ACCENT, C_TINT);
+        tab_cx = cx;                                /* the active tab icon is centred on this chip */
+        ft_has_mode = 0;                            /* a new page starts: footer not seen yet */
         tab_cy = cy;
         return 1;
     }
@@ -224,8 +258,14 @@ void hk_blit(uint16_t *canvas, const uint16_t *px, fw_desc_t *d, uint32_t mode)
         icon_ink(e, data, &ix0, &iy0, &ix1, &iy1);
         if (d->x == 402 && row_k(d->y) >= 0)                                                   /* row icon */
             Y = row_top(row_k(d->y)) + PILL_H / 2 - (iy0 + iy1) / 2;
-        else if (d->y >= 381) Y = FTR_MID - e->h / 2;                                          /* footer */
-        else if (d->y == 190) Y = HDR_MID - (iy0 + iy1) / 2;                                   /* header tabs */
+        else if (d->y >= 381) {                                                                /* footer */
+            Y = FTR_MID - (iy0 + iy1) / 2;
+            int fx = ft_ink_left(d->x, FT_W_MODE, FT_W_PAIR, FT_W_OK);
+            if (fx >= 0) X = fx - ix0;
+        } else if (d->y == 190) {                                                               /* header tabs */
+            X = tab_x(d->x) - (ix0 + ix1) / 2;
+            Y = HDR_MID - (iy0 + iy1) / 2;
+        }
         if (mode == 3) {                                                 /* active tab: centred on its chip */
             if (tab_cx >= 0) X = tab_cx - (ix0 + ix1) / 2, Y = tab_cy - (iy0 + iy1) / 2;
             g_icon2(cv, e, data, X, Y, C_TABICO, 0x0000);
@@ -334,8 +374,10 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
     if (!in_window(td->x, td->y) || !font_ok()) return fw_text2(canvas, td, mode);
     cv = canvas;
     /* footer page number: centred on the footer band like the footer icons */
-    int yc = td->y >= 370 ? ycell_for(FTR_MID) : TY(td->y);
-    draw_text((const uint8_t *)td->str, TX(td->x), yc, map_color(td->color));
+    int foot = td->y >= 370;
+    int yc = foot ? ycell_for(FTR_MID) : TY(td->y);
+    int x = foot ? FT_R - text_width((const uint8_t *)td->str) : TX(td->x);   /* page number: right edge */
+    draw_text((const uint8_t *)td->str, x, yc, map_color(td->color));
     return 0;
 }
 

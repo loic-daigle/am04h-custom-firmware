@@ -7,6 +7,10 @@ typedef struct { uint16_t id; const char *text; } str_t;
 
 static const str_t overrides[] = {
     {6,   "Exposure"},              /* Exposure Compensation */
+    {7,   "Date stamp"},            /* Date Tag */
+    {15,  "1 min"},                 /* 1 mins */
+    {57,  "Burst"},                 /* Burst Shooting */
+    {62,  "Date stamp"},
     {61,  "Exposure"},
     {75,  "High"},                  /* image quality: High Quality / Standard / Economy */
     {78,  "Strong"},                /* sharpness: Intensive / Standard / Soft */
@@ -20,6 +24,7 @@ static const str_t overrides[] = {
     {113, "Format SD card"},        /* Formatting */
     {114, "Reset settings"},        /* Default Setting */
     {116, "Off"},                   /* "Shut" */
+    {117, "1 min"},
     {119, "Off"},
     {136, "Insert an SD card"},     /* PLEASE INSERT SD CARD */
     {142, "Battery low"},           /* battery Low */

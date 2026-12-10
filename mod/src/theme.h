@@ -26,6 +26,11 @@
 
 /* ---- menus (old 320x240 units, scaled by UI_SCALE) */
 #define TAB_CHIP_H 30                  /* height of the active tab chip in the header (stock art: 25) */
+#define TAB_GAP    16                  /* gap between header tab slots */
+/* footer hint widths in px (visible part of the icons at 1.5x: MODE+back, the 2 arrows, OK) */
+#define FT_W_MODE  85
+#define FT_W_PAIR  52
+#define FT_W_OK    37
 
 /* ---- overlays */
 #define C_LINE   RGB(255, 255, 255)    /* crosshair / grid lines */

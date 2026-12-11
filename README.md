@@ -118,9 +118,22 @@ flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v38_full.bin
 ## Build and test
 
 ```
-pip install pillow numpy scipy capstone unicorn      # + arm-none-eabi-gcc
+pip install -r requirements.txt                      # + arm-none-eabi-gcc
 python build.py firmware/stock_dump.bin              # -> out/FW_full.bin, out/gp_cardvr_upgrade.bin
 ```
+
+**GitHub Actions** (`.github/workflows/firmware.yml`) runs the same build and every check below on
+each push and pull request, and attaches the firmware to the run (Actions → run → Artifacts).
+
+To publish a release, either push a tag:
+
+```
+git tag v39 && git push origin v39
+```
+
+or open **Actions → Firmware → Run workflow** and type the version. The version goes into the
+boot screen and Version page. The release gets `gp_cardvr_upgrade.bin` (SD card) and
+`FW_full.bin` (SPI programmer) only if every check passed.
 
 Every build is checked on the PC by running the real firmware code, with our hooks, in an ARM
 emulator:

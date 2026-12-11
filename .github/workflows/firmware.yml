@@ -1,0 +1,104 @@
+# Builds the firmware from the stock dump, runs every PC check in the emulator, and publishes it.
+#
+#   push to main / pull request  -> build + checks, firmware attached to the run (Artifacts)
+#   push a tag "vNN"             -> same, then a GitHub Release "vNN" with the files
+#   Actions > Firmware > Run     -> same; type a version (e.g. v39) to also make that release
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to create (e.g. v39). Leave empty to only build and test."
+        required: false
+        default: ""
+
+permissions:
+  contents: write          # creating releases
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi
+          arm-none-eabi-gcc --version | head -1
+          pip install -r requirements.txt
+
+      - name: Set version
+        if: env.VERSION != ''
+        run: |
+          [[ "$VERSION" =~ ^v[0-9A-Za-z._-]+$ ]] || { echo "bad version '$VERSION'"; exit 1; }
+          echo "$VERSION" > mod/VERSION
+          echo "building $VERSION"
+
+      - name: Build (stock dump -> out/FW_full.bin, out/gp_cardvr_upgrade.bin)
+        run: python build.py firmware/stock_dump.bin
+
+      - name: Check - menus render (16 screens)
+        run: python mod/verify.py out/FW_full.bin
+
+      - name: Check - display path, keys, settings, scale, idle, update hook
+        run: python mod/test_system.py out/FW_full.bin out/test_system.png
+
+      - name: Check - menu loop key by key
+        run: python mod/test_menu.py out/FW_full.bin
+
+      - name: Check - motion detection
+        run: python mod/test_motion.py out/FW_full.bin
+
+      - name: Check - layout audit (109 screens)
+        run: python mod/audit.py out/FW_full.bin
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ env.VERSION || github.sha }}
+          path: |
+            out/gp_cardvr_upgrade.bin
+            out/FW_full.bin
+          if-no-files-found: error
+
+      - name: Upload check images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checks-${{ env.VERSION || github.sha }}
+          path: |
+            out/*.png
+            audit/
+          if-no-files-found: ignore
+
+      - name: Release
+        if: env.VERSION != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          **Install:** copy \`gp_cardvr_upgrade.bin\` to the root of a FAT32 SD card, insert it and power on.
+          \`FW_full.bin\` is the full 2 MB flash image for an SPI programmer (recovery).
+
+          Built from \`firmware/stock_dump.bin\` at ${GITHUB_SHA::7}; all PC checks passed.
+          NOTES
+          gh release create "$VERSION" out/gp_cardvr_upgrade.bin "out/FW_full.bin#FW_${VERSION}_full.bin" \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --generate-notes

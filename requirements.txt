@@ -1,0 +1,5 @@
+# build + PC checks (mod/*.py, build.py); also needs arm-none-eabi-gcc
+pillow>=10
+numpy>=1.26
+unicorn>=2.1
+capstone>=5      # tools/deadcode/

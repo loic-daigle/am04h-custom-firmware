@@ -78,7 +78,10 @@ def main(path, out):
     s.call(hk_keymode, 1)                                  # again: must not wrap twice
     ents2 = [struct.unpack('<2I', bytes(u.mem_read(KTAB + 0x30 + 12 * i, 8))) for i in range(7)]
     check(ents2 == ents, "re-wrapping is idempotent")
-    # press key 4 (DOWN) in the photo state (its stock handler sends 0x702C then 0x7002)
+    # press key 4 (DOWN) in the photo state (its stock handler sends 0x702C then 0x7002);
+    # zoom (which takes short UP/DOWN in the live view) off for this
+    _cs = [int(l.split()[0], 16) | 1 for l in open(path + ".syms") if l.split()[1] == "cfg_set"]
+    if _cs: s.call(_cs[0], 11, 1)
     u.mem_write(0x1941c0, struct.pack('<H', 0x101))
     p = KTAB + 0x3a + 12 * 4
     u.mem_write(p, struct.pack('<H', 3))
@@ -131,6 +134,9 @@ def main(path, out):
     check(0x7008 not in m, f"hold UP is the firmware's again, no menu shortcut ({[hex(x) for x in m]})")
     m = key(4, 3)
     check(0x702c in m, "other keys reach the firmware")
+    s.call(cfg_set, 11, 0)
+    m = key(4, 3)
+    check(m == [], "zoom on: short DOWN in the live view is a zoom step")
 
     # live-view status icons: battery, photo mode, SD, record dot visible; hi-res from the pack
     bits = (1 << 4) | (1 << 5) | (1 << 16) | (1 << 10)

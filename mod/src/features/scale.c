@@ -11,7 +11,10 @@
  * Display only: not burned into photos or videos. Hold DOWN still freezes in every mode. */
 #include "mod.h"
 
-#define PXMM16 ((uint32_t)cfg_get(CFG_PXMM_LO) | (uint32_t)cfg_get(CFG_PXMM_HI) << 8)  /* px per mm x16 */
+/* calibration, stored for zoom 1x: screen pixels per mm x16 */
+#define PXMM16_1X ((uint32_t)cfg_get(CFG_PXMM_LO) | (uint32_t)cfg_get(CFG_PXMM_HI) << 8)
+/* at the current digital zoom (zoom.c) */
+#define PXMM16 (PXMM16_1X * (uint32_t)zoom_x1000() / 1000)
 #define MIN_GAP 8
 #define MAX_GAP (FB_W - 40)
 
@@ -55,7 +58,7 @@ static int key(int k, int ev, int dur)
     }
     if (!cal || dur >= HOLD) return 0;
     if (k == KEY_OK) {                                    /* save */
-        uint32_t p = (uint32_t)gap * 16 / (uint32_t)cal_ref;
+        uint32_t p = (uint32_t)gap * 16 * 1000 / ((uint32_t)cal_ref * (uint32_t)zoom_x1000());  /* back to 1x */
         cfg_set(CFG_PXMM_LO, (uint8_t)p);
         cfg_set(CFG_PXMM_HI, (uint8_t)(p >> 8));
         cal = 0;

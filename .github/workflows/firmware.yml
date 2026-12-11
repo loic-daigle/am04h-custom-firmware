@@ -67,6 +67,9 @@ jobs:
       - name: Check - motion detection
         run: python mod/test_motion.py out/FW_full.bin
 
+      - name: Check - digital zoom
+        run: python mod/test_zoom.py out/FW_full.bin
+
       - name: Check - layout audit (109 screens)
         run: python mod/audit.py out/FW_full.bin
 

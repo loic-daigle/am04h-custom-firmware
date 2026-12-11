@@ -357,6 +357,13 @@ def g_motion(g):       # Lucide "move": four arrows from the centre
         g.line([a, b, c])
 
 
+def g_zoom(g):         # Lucide "zoom-in": magnifier with a plus
+    g.circle((14, 14), 8.5, 2)
+    g.line([(20.5, 20.5), (27, 27)])
+    g.line([(14, 10), (14, 18)])
+    g.line([(10, 14), (18, 14)])
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -365,7 +372,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "zoom": g_zoom, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

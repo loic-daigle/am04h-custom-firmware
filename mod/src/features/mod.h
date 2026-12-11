@@ -14,7 +14,8 @@ enum {
     CFG_CALREF = 7,     /* last calibration reference: 0 1 mm, 1 2 mm, 2 5 mm, 3 10 mm */
     CFG_PXMM_LO = 8,    /* calibration: screen pixels per mm x16 (u16, 0 = not calibrated) */
     CFG_PXMM_HI = 9,
-    CFG_MOTION = 10,    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
+    CFG_MOTION = 10,
+    CFG_ZOOM = 11,      /* UP/DOWN in the live view zoom: 0 on, 1 off */    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */
@@ -28,4 +29,5 @@ enum {
 #define HOLD 40          /* scan ticks: the key scanner calls the handler once at 40 while held */
 
 int freeze_active(void);
-void scale_calibrate(int ref);   /* start calibrating (menu: Calibrate scale) */
+void scale_calibrate(int ref);
+int  zoom_x1000(void);             /* digital zoom of the live view, 1000 = 1x */   /* start calibrating (menu: Calibrate scale) */

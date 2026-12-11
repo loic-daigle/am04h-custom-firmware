@@ -52,6 +52,10 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
   high photo quality.
 * **Settings kept across SD card updates.** The stock updater reset them on purpose.
 
+**Digital zoom:** in the live view, UP and DOWN step through 1×, 1.9×, 2.5×, 3× and 4×.
+Up to 1.9× every screen pixel is a real sensor pixel, so it is sharper and not just bigger. The
+scale bar follows the zoom. Photos and videos keep the full frame.
+
 **Tools tab:**
 * **Crosshair and grid** (thirds or fine), also shown on HDMI.
 * **Freeze:** hold DOWN to freeze the live picture.
@@ -146,6 +150,7 @@ emulator:
 | `mod/test_system.py` | display path, keys, settings, scale, idle timer, update hook |
 | `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
 | `mod/test_motion.py` | motion detector: still, grain, exposure, slow light, moving board, hand |
+| `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 
@@ -160,6 +165,7 @@ emulator:
 | `firmware/` | current build (`FW_full.bin`, `gp_cardvr_upgrade.bin`), my stock dump |
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |
+| `docs/video_outputs.md` | screen / zoom / HDMI / PC camera picture paths |
 | `docs/dead_code.md`, `tools/deadcode/` | proof that the second cave is dead code |
 | `docs/legacy/bin_editing.md` | the first approach (editing the stock binary) and the firmware format |
 | `arduino/`, `flash/` | SPI programmer sketch and flashrom layout |

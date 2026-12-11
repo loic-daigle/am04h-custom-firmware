@@ -113,6 +113,7 @@ static const item_t tools[] = {
     M(CFG_SCALE,   0x544C0005, "Scale",           v_scale),
     MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
     M(CFG_MOTION,  0x544C0009, "Motion keeps awake", v_motion),
+    M(CFG_ZOOM,    0x544C000A, "UP/DOWN: zoom",   v_onoff),
 };
 static const item_t setup[] = { S(107, 0x14d52c), F(108, 0x14cd2c, st_auto_off), F(109, 0x14c52c, st_saver),
                                 S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x544C0008, st_line),

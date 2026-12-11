@@ -158,18 +158,34 @@ static void wrap_keys(void)
 enum { K_DOWN = 4, K_UP = 5 };
 static uint32_t rep_next, rep_t0, rep_up_t, rep_post_t;
 static volatile int rep_pending;
+#ifdef MENU_TIMING
+/* timing build: how often the key task runs, how often we step, post -> menu latency */
+static uint32_t tm_scans, tm_reps, tm_t, tm_scan_hz, tm_rep_hz, tm_lat;
+void sys_timing(int *scan_hz, int *rep_hz, int *lat) { *scan_hz = (int)tm_scan_hz; *rep_hz = (int)tm_rep_hz; *lat = (int)tm_lat; }
+#endif
+
 
 int sys_menu_repeat(void)
 {
     if (rep_key < 0 || !rep_fired) return 0;
     return fw_ticks() - rep_t0 >= 2500 ? 2 : 1;
 }
-void sys_menu_moved(void) { rep_pending = 0; }
+void sys_menu_moved(void)
+{
+#ifdef MENU_TIMING
+    if (rep_pending) tm_lat = fw_ticks() - rep_post_t;
+#endif
+    rep_pending = 0;
+}
 
 void hk_keyscan(void)
 {
     fw_keyscan();
     uint32_t v = (uint32_t)KEY_ADC >> 4, now = fw_ticks();
+#ifdef MENU_TIMING
+    tm_scans++;
+    if (now - tm_t >= 1000) { tm_scan_hz = tm_scans; tm_rep_hz = tm_reps; tm_scans = tm_reps = 0; tm_t = now; }
+#endif
     int k = -1;
     if (APP_STATE == 0x103 && v >= 300 && v - 300 <= 3796) {
         uint32_t i = fw_key_of(v);
@@ -189,6 +205,9 @@ void hk_keyscan(void)
     rep_next = now + (held < 1500 ? 150 : held < 2500 ? 70 : 40);
     rep_pending = 1;
     rep_post_t = now;
+#ifdef MENU_TIMING
+    tm_reps++;
+#endif
     sys_press(k);
 }
 

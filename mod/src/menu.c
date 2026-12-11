@@ -304,6 +304,33 @@ static int move_to(int cur, int step, int n)
     return cur < 0 ? 0 : cur >= n ? n - 1 : cur;
 }
 
+#ifdef MENU_TIMING
+/* timing build: one line at the top of the menu: key-task rate, our steps per second, delay from
+ * our step to the menu handling it, and the last step's drawing / presenting time (ms) */
+void sys_timing(int *scan_hz, int *rep_hz, int *lat);
+static uint32_t tm_draw, tm_pres;
+static void step_draw(void)
+{
+    uint32_t t0 = sys_ticks();
+    draw();
+    uint32_t t1 = sys_ticks();
+    int sh, rh, lat;
+    sys_timing(&sh, &rh, &lat);
+    char b[96], *q = b;
+    q = fmt_s(q, "scan "); q = fmt_u(q, (uint32_t)sh); q = fmt_s(q, "/s  steps "); q = fmt_u(q, (uint32_t)rh);
+    q = fmt_s(q, "/s  wait "); q = fmt_u(q, (uint32_t)lat); q = fmt_s(q, "  draw "); q = fmt_u(q, tm_draw);
+    q = fmt_s(q, "  present "); fmt_u(q, tm_pres);
+    g_fill(CANVAS, 0, 0, FB_W, 40, C_BG, 16);
+    g_text(CANVAS, b, 12, 30, C_TEXT, 16);
+    fw_present();
+    tm_draw = t1 - t0;
+    tm_pres = sys_ticks() - t1;
+}
+#define STEP_DRAW() step_draw()
+#else
+#define STEP_DRAW() (draw(), fw_present())
+#endif
+
 void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t a4)
 {
     sys_menu_moved();
@@ -314,14 +341,14 @@ void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t
         int n = it->kind == SET ? it->st->n : it->n;
         sub_sel = move_to(sub_sel, step, n);
         if (it->kind == SET && it->st->preview) st_put(it->st, sub_sel);   /* live: exposure... */
-        draw(); fw_present();
+        STEP_DRAW();
         return 0;
     }
-    if (ENTERING) { ENTERING = 0; draw(); fw_present(); return 0; }
+    if (ENTERING) { ENTERING = 0; STEP_DRAW(); return 0; }
     if (!page_level(a1)) return fw_move(a0, a1, msg, a3, a4);
     int n = tabs[tab]->n;
     row = move_to(row, step, n);
-    draw(); fw_present();
+    STEP_DRAW();
     return 0;
 }
 

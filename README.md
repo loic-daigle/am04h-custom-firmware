@@ -185,8 +185,18 @@ emulator:
 | Sensor | 1920×1080 (photos above that are upscaled by the firmware) |
 | HDMI | 1280×720 |
 
-## Fonts and credits
+## License
 
-* [Inter](https://rsms.me/inter/) and [Nunito](https://fonts.google.com/specimen/Nunito), SIL Open Font License 1.1
+* This project's code and docs: **MIT** (`LICENSE`).
+* Stock firmware © Annlov / GeneralPlus: `firmware/stock_dump.bin` is shared unmodified for owners of
+  this microscope; `firmware/*.bin` builds and `re/dec/` contain or derive from it and keep their
+  owners' rights. Not affiliated with Annlov.
+* Fonts: [Inter](https://rsms.me/inter/) and [Nunito](https://fonts.google.com/specimen/Nunito),
+  SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+* `arduino/frser-duino-uno-115200.hex`: [frser-duino](https://github.com/urjaman/frser-duino), GPL-2.0.
+
+Details: `NOTICE.md`.
+
+## Credits
+
 * UI style based on OpenScope-2C23T (dark cards, Lucide-style icons)
-* Stock firmware © Annlov / Generalplus. `firmware/*.bin` contain their code.

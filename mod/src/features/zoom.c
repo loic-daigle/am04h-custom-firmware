@@ -27,74 +27,78 @@ static volatile int level;                    /* index in levels */
 static uint32_t shown_until;
 int zoom_x1000(void) { return levels[level]; }
 
-/* the preview job, seen when the firmware sets it up (the scaler then runs it on every sensor
- * frame by itself, so it is not set up again per frame) */
-static volatile int have_job;
-static volatile uint32_t job_ch, job_fx, job_fy, job_ow, job_oh;
-static int applied;
-static uint32_t last_prog_z;                  /* level last made effective (restart) */
-static uint32_t base_sx, base_sy;
+/* Preview jobs, one per scaler channel, seen when the firmware sets them up: the device showed a
+ * 1024x600 job on channel 0 that only runs once (mode 0) and an 864x480 one; the live picture
+ * comes from the job the scaler runs by itself, in continuous mode (bits 30-31 of +0x00 != 0,
+ * set by 0x550A5 after the setup). So only a channel in continuous mode is zoomed. */
+typedef struct {
+    uint8_t have, applied;
+    uint32_t fx, fy, ow, oh, base_sx, base_sy, last_z;
+} job_t;
+static job_t jobs[2];
 #define fw_sx ((uint32_t (*)(uint32_t, uint32_t))0x54af9)   /* x start, whole pixels */
 #define fw_sy ((uint32_t (*)(uint32_t, uint32_t))0x54b15)
+#define SCR(ch) ((volatile uint32_t *)((ch) ? 0xd1400000u : 0xd1300000u))
 
 static int preview_size(uint32_t w, uint32_t h)
 {
-    /* 864x480 on this unit (the display then shows it full screen); 1024x600/608 kept in case
-     * another mode scales straight to the panel. Exact sizes only: video modes (848x480 WVGA,
-     * 720p, 1080p) and the PC camera never match. */
+    /* exact sizes only: video modes (848x480 WVGA, 720p, 1080p) and the PC camera never match */
     return (w == 864 && h == 480) || (w == FB_W && (h == FB_H || h == 608));
 }
 
 uint32_t hk_scale_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, uint32_t out_h)
 {
     uint32_t r = fw_steps(ch, fx, out_w, fy, out_h);
-    if (preview_size(out_w, out_h) && fx && fy) {
-        job_ch = ch; job_fx = fx; job_fy = fy; job_ow = out_w; job_oh = out_h;
-        have_job = 1;
-        applied = 0;                             /* the firmware wrote its own values */
-        last_prog_z = 1000;
+    if (preview_size(out_w, out_h) && fx && fy && ch < 2) {
+        job_t *j = &jobs[ch];
+        j->fx = fx; j->fy = fy; j->ow = out_w; j->oh = out_h;
+        j->have = 1;
+        j->applied = 0;                          /* the firmware wrote its own values */
+        j->last_z = 1000;
     }
     return r;
 }
 
-/* The preview job runs in the scaler's continuous mode (bits 30-31 of +0x00 = 2, 0x550A5), fed
- * by the sensor. Its parameters may only be taken when that mode is switched on, so after a
- * change of level we switch it off and on again (experiment: a one-frame glitch at most). */
-static void restart(uint32_t z)
+/* a continuous job may only take new parameters when its mode is switched on: after a change of
+ * level, switch it off and on again (a one-frame glitch at most) */
+static void restart(job_t *j, volatile uint32_t *r, uint32_t z)
 {
-    if (z == last_prog_z) return;
-    last_prog_z = z;
-    volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
-    uint32_t v = r[0], mode = v & 0xc0000000u;
-    if (!mode) return;
+    if (z == j->last_z) return;
+    j->last_z = z;
+    uint32_t v = r[0];
+    if (!(v & 0xc0000000u)) return;
     r[0] = v & ~0xc0000000u;
     r[0] = v;
 }
 
-/* program the preview job's steps and window for level z (1000 = the firmware's values) */
-static void program(uint32_t z)
+/* program channel ch's preview job for level z (1000 = the firmware's values) */
+static void program(uint32_t ch, uint32_t z)
 {
-    volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
-    /* only while the channel still holds the preview job (a photo / video job set up on it in
-     * between is never touched) */
-    if ((r[0x08 / 4] & 0x1fff) + 1 != job_ow || (r[0x0c / 4] & 0x1fff) + 1 != job_oh) return;
-    if (!applied) { base_sx = r[0x18 / 4] >> 16; base_sy = r[0x1c / 4] >> 16; }
+    job_t *j = &jobs[ch];
+    volatile uint32_t *r = SCR(ch);
+    if (!j->have) return;
+    /* only while the channel still holds that job (a photo / video job set up on it in between
+     * is never touched), and only a job the scaler runs by itself */
+    if ((r[0x08 / 4] & 0x1fff) + 1 != j->ow || (r[0x0c / 4] & 0x1fff) + 1 != j->oh) return;
+    if (!(r[0] & 0xc0000000u) && !j->applied) return;
+    if (!j->applied) { j->base_sx = r[0x18 / 4] >> 16; j->base_sy = r[0x1c / 4] >> 16; }
     if (z == 1000) {
-        fw_steps(job_ch, job_fx, job_ow, job_fy, job_oh);
-        fw_sx(job_ch, base_sx);
-        fw_sy(job_ch, base_sy);
-        applied = 0;
-        restart(z);
+        if (!j->applied) return;
+        fw_steps(ch, j->fx, j->ow, j->fy, j->oh);
+        fw_sx(ch, j->base_sx);
+        fw_sy(ch, j->base_sy);
+        j->applied = 0;
+        restart(j, r, z);
         return;
     }
-    uint32_t zx = job_fx * 1000 / z, zy = job_fy * 1000 / z;   /* steps < 0x40000: fits */
+    uint32_t zx = j->fx * 1000 / z, zy = j->fy * 1000 / z;     /* steps < 0x40000: fits */
     uint32_t in_w = (r[0x20 / 4] & 0x1fff) + 1, in_h = (r[0x24 / 4] & 0x1fff) + 1;
-    uint32_t span_x = zx * job_ow, span_y = zy * job_oh, full_x = in_w << 16, full_y = in_h << 16;
-    fw_steps(job_ch, zx, job_ow, zy, job_oh);
-    fw_sx(job_ch, span_x < full_x ? (full_x - span_x) / 2 >> 16 : 0);
-    fw_sy(job_ch, span_y < full_y ? (full_y - span_y) / 2 >> 16 : 0);
-    applied = 1;
-    restart(z);
+    uint32_t span_x = zx * j->ow, span_y = zy * j->oh, full_x = in_w << 16, full_y = in_h << 16;
+    fw_steps(ch, zx, j->ow, zy, j->oh);
+    fw_sx(ch, span_x < full_x ? (full_x - span_x) / 2 >> 16 : 0);
+    fw_sy(ch, span_y < full_y ? (full_y - span_y) / 2 >> 16 : 0);
+    j->applied = 1;
+    restart(j, r, z);
 }
 
 /* key action (features/keymap.c: short UP / DOWN in the live view): arg +1 in, -1 out */
@@ -111,25 +115,24 @@ static void frame(uint16_t *fb, int state)
 {
     int live = state == ST_VIDEO || state == ST_PHOTO;
     if (cfg_get(CFG_ZOOM) == 1) level = 0;
-    if (have_job) {
-        uint32_t want = live ? levels[level] : 1000;
-        if (want != 1000 || applied) program(want);
-    }
+    uint32_t want = live ? levels[level] : 1000;
+    program(0, want);
+    program(1, want);
     if (!live) return;
     /* level: always while zoomed (small), bigger for 1.5 s after a change */
     int z = levels[level];
     if ((z == 1000 && (int32_t)(shown_until - sys_ticks()) <= 0) || !font_ok()) return;
-    char s[64], *q = fmt_u(s, (uint32_t)z / 1000);
+    char s[80], *q = fmt_u(s, (uint32_t)z / 1000);
     *q++ = '.';
     q = fmt_u(q, (uint32_t)(z % 1000 + 50) / 100 % 10);
     *q++ = 'x';
-    if (z != 1000 && !have_job) q = fmt_s(q, " ?");   /* the preview job was not seen */
-    if (z != 1000 && have_job) {                      /* test builds: what the scaler holds */
-        volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
-        q = fmt_s(q, " c"); q = fmt_u(q, job_ch);
+    if (z != 1000 && !jobs[0].have && !jobs[1].have) q = fmt_s(q, " ?");   /* no preview job seen */
+    for (uint32_t c = 0; c < 2 && z != 1000; c++) {   /* test builds: what each scaler holds */
+        volatile uint32_t *r = SCR(c);
+        if (!jobs[c].have) continue;
+        q = fmt_s(q, " c"); q = fmt_u(q, c);
         q = fmt_s(q, " m"); q = fmt_u(q, r[0] >> 30);
         q = fmt_s(q, " s"); q = fmt_u(q, r[0x10 / 4] * 1000 >> 16);
-        q = fmt_s(q, " x"); q = fmt_u(q, r[0x18 / 4] >> 16);
         q = fmt_s(q, " o"); q = fmt_u(q, (r[0x08 / 4] & 0x1fff) + 1);
     }
     *q = 0;

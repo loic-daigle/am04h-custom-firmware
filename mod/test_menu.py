@@ -96,6 +96,20 @@ def main(path, ref=None):
     m.key("OK"); m.key("DOWN"); m.key("OK")
     f1 = m.u.mem_read(0x193b6c + 0x22, 1)[0]
     check(f1 == 1 - f0 and lf == [f1], f"Light frequency applied to the sensor ({f0} -> {f1}, {lf})")
+    # White balance (Video row 2): previews through 0x36AF1, stored in config 0x3E
+    m = MenuSim(path, 0x100); m.path = path
+    wb = []
+    m.s.stub(0x36af0, lambda uc: wb.append(uc.reg_read(R0)) or 0)
+    m.key("DOWN"); m.key("DOWN"); m.key("DOWN"); m.key("OK")
+    for _ in range(3): m.key("DOWN")
+    m.key("OK")
+    w = m.u.mem_read(0x193b6c + 0x3e, 1)[0]
+    check(w == 3 and wb[-1] == 3, f"White balance: Tungsten applied live and stored (0x3E = {w}, AWB calls {wb})")
+    syms = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
+    m.s.call(syms["hk_video_wb"] | 1, 1)
+    check(wb[-1] == 3, "video mode start applies the chosen white balance (stock forced auto)")
+    m.png("/tmp/wb_card.png", (300, 120, 760, 440))
+
     # Photo size: honest labels in our option card
     m = MenuSim(path, 0x101); m.path = path
     m.key("OK")

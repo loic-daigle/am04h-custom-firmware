@@ -32,6 +32,12 @@ CODE_AT = 0x10200
 # at 0x7CB53 and the rest of that block is zeros, so the stream may grow up to the block end.
 CODE_LIMIT = 0x108E00
 CAVE_START, CAVE_END = 0xB4B50, 0xBA4A0
+# Second cave: the stock USB-host stack (usbh_*, OHCI, hub), which nothing can ever call: no branch,
+# pointer word, adr or movw/movt anywhere in the image refers into it, and recursive-descent
+# disassembly from every root never reaches it (docs/dead_code.md, tools/deadcode/).
+# Its stock bytes are checked by hash before we overwrite them.
+CAVE2_START, CAVE2_END = 0x72270, 0x731B8
+CAVE2_STOCK_SHA1 = "66d857c558c097f98c5494631ecb52ba43fab7a5"
 CFLAGS = ["-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Os", "-ffreestanding", "-fno-builtin",
           "-nostdlib", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra", "-Werror",
           "-fno-common", "-fno-pic"]
@@ -91,6 +97,9 @@ def compile_blob(sources, keep=(), defines=()):
     binf = os.path.join(tmp, "mod.bin")
     subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "-j", ".text", "-j", ".data", elf, binf], check=True)
     blob = open(binf, "rb").read()
+    bin2 = os.path.join(tmp, "mod2.bin")
+    subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "-j", ".text2", elf, bin2], check=True)
+    syms["__blob2__"] = open(bin2, "rb").read() if os.path.exists(bin2) else b""
     hdr = subprocess.run(["arm-none-eabi-objdump", "-h", elf], check=True, capture_output=True, text=True).stdout
     return blob, syms, elf, hdr
 
@@ -109,11 +118,20 @@ def main():
     stock, used = gpzp_decompress(fw, CODE_AT)
     code = bytearray(stock)
     blob, syms, elf, hdr = compile_blob(a.sources, keep=sorted({h.split('=')[1] for h in a.hook} | set(a.keep)), defines=a.defines)
-    bss_end = max((v for k, v in syms.items() if k in ("__bss_end__",)), default=0)
+    blob2 = syms.pop("__blob2__")
+    assert len(blob2) <= CAVE2_END - CAVE2_START, "second cave overflow"
+    import hashlib
+    prev2 = open(a.base + ".cave2", "rb").read() if os.path.exists(a.base + ".cave2") else None
+    cur2 = bytes(code[CAVE2_START:CAVE2_END])
+    assert hashlib.sha1(cur2).hexdigest() == CAVE2_STOCK_SHA1 or \
+        (prev2 is not None and cur2.rstrip(b"\0") == prev2.rstrip(b"\0")), "second cave holds unknown data: refusing"
+    code[CAVE2_START:CAVE2_END] = b"\0" * (CAVE2_END - CAVE2_START)
+    code[CAVE2_START:CAVE2_START + len(blob2)] = blob2
+    print(f"blob2 {len(blob2)} bytes at {CAVE2_START:#x} (second cave free {CAVE2_END - CAVE2_START - len(blob2)})")
     end = CAVE_START + len(blob)
     print(f"blob {len(blob)} bytes at {CAVE_START:#x}-{end:#x} (cave free {CAVE_END - CAVE_START})")
     assert end <= CAVE_END, "blob does not fit the cave"
-    hi = max(v for v in syms.values() if CAVE_START <= v < 0x200000)
+    hi = max(v for v in syms.values() if CAVE_START <= v < 0x100000)
     assert hi < CAVE_END, f"symbol past cave end {hi:#x}"
     cave = bytes(code[CAVE_START:CAVE_END])
     # the cave must be zeros (first injection) - previous injections are replaced as a whole
@@ -141,7 +159,8 @@ def main():
 
     # only the cave and the patched BLs may differ
     for i in range(len(stock)):
-        if stock[i] != code[i] and not (CAVE_START <= i < CAVE_END) and not any(s <= i < s + 4 for s in patched):
+        if stock[i] != code[i] and not (CAVE_START <= i < CAVE_END) and not (CAVE2_START <= i < CAVE2_END) \
+                and not any(s <= i < s + 4 for s in patched):
             raise SystemExit(f"unexpected change at {i:#x}")
 
     packed = gpzp_compress(bytes(code))
@@ -173,9 +192,10 @@ def main():
     assert out[CODE_LIMIT:PACK_AT] == fw[CODE_LIMIT:PACK_AT] and out[PACK_END:] == fw[PACK_END:]
     open(a.out, "wb").write(out)
     open(a.out + ".cave", "wb").write(blob)
+    open(a.out + ".cave2", "wb").write(blob2)
     with open(a.out + ".syms", "w") as f:   # symbol table of our code (tests, debugging)
         for k, v in sorted(syms.items(), key=lambda kv: kv[1]):
-            if CAVE_START <= v < CAVE_END:
+            if CAVE_START <= v < CAVE_END or CAVE2_START <= v < CAVE2_END:
                 f.write(f"{v:#x} {k}\n")
     open(a.out.replace("_full.bin", "") + "_gp_cardvr_upgrade.bin", "wb").write(out[:SD_IMAGE_END])
     print(f"ok: code stream ends {new_end:#x}, fixed Huffman, CRC ok -> {a.out}")

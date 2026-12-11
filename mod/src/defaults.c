@@ -32,3 +32,15 @@ uint32_t hk_defaults(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     CFG[0x44] = 1;                     /* dirty: saved with the rest at power off */
     return r;
 }
+
+/* Keep the settings across firmware updates. After writing a new firmware, the stock updater
+ * marks the settings as invalid (0x12F26: byte +6 = 0x55 instead of 0xEE) and saves them
+ * (0x12F2A -> 0x12874), so the next boot resets everything to defaults. Our layout of the
+ * settings does not change between our versions, so we put the valid mark back before that
+ * save. This runs in the firmware doing the update: it works from the update after this one. */
+#define fw_cfg_save ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x12875)
+uint32_t hk_upgrade_save(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    if (CFG[6] == 0x55) CFG[6] = 0xEE;
+    return fw_cfg_save(a0, a1, a2, a3);
+}

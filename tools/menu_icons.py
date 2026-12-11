@@ -336,6 +336,13 @@ def g_calibrate(g):    # calipers: two jaws on a beam, arrows between
     g.line([(17.5, 14.5), (20, 17), (17.5, 19.5)])
 
 
+def g_wb(g):           # white balance: Lucide "sun" (rays) with a half-filled centre
+    g.circle((C, C), 5, 2)
+    for k in range(8):
+        a = math.radians(45 * k)
+        g.line([(C + 8.5 * math.cos(a), C + 8.5 * math.sin(a)), (C + 11.5 * math.cos(a), C + 11.5 * math.sin(a))])
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -344,7 +351,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

@@ -248,6 +248,13 @@ def main(path, out):
     check(idle() == 5000, "2 s later without a new request: counting again")
     u.mem_write(0x169d48, b"\x01"); u.mem_write(0x16a3a8, b"\x00")
 
+    # after an SD update the stock updater marks the settings invalid (0x55) and saves: ours keeps them
+    saved = []
+    s.stub(0x12874, lambda uc: saved.append(uc.mem_read(0x193b6c + 6, 1)[0]) or 0)
+    u.mem_write(0x193b6c + 6, b"\x55")
+    s.call(syms["hk_upgrade_save"] | 1, 0, 0, 0, 0)
+    check(saved == [0xEE], f"settings saved as valid after an update (mark {saved})")
+
     # power off: once 0x14355 has started (its first call is hooked), no overlay on the logo
     s.stub(0x123a4, lambda uc: 0)
     u.mem_write(0x169dd8, struct.pack('<5I', fr, 0, 0, 0, 0))

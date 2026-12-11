@@ -161,3 +161,11 @@ int hk_upg_units(uint32_t ch, uint16_t *buf, void *desc, uint32_t mode, uint32_t
     upg_bar(buf, pct, C_ACCENT);
     return 0;
 }
+
+/* Video mode start (0x17DEC): stock resets the white balance to auto when byte 0x3E is set
+ * (0x17E12: 0x36878(1)), so the setting only worked for photos. We apply the chosen one. */
+void hk_video_wb(uint32_t mode)
+{
+    (void)mode;
+    ((void (*)(uint32_t))0x36af1)(*(volatile uint8_t *)(0x193b6c + 0x3e));
+}

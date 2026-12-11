@@ -575,6 +575,13 @@ static void skin_row_custom(int k, const char *label, const char *value, int sel
     int yc = ycell_for(row_top(k) + PILL_H / 2);
     draw_text((const uint8_t *)label, TX(439), yc, sel ? C_SELTXT : C_TEXT);
     if (!value || !cfg_get_menu_values()) return;
+    char shortv[24];
+    if (g_text_width(value) > TS(100)) {          /* "1080FHD 1920X1080" -> "1080FHD", as stock rows */
+        int i = 0;
+        while (value[i] && value[i] != ' ' && i < 23) { shortv[i] = value[i]; i++; }
+        shortv[i] = 0;
+        if (value[i] == ' ' && value[i + 1] != '(') value = shortv;
+    }
     int xr = TX(397 + 296) - TS(9), w = g_text_width(value);
     if (xr - w > TX(439) + g_text_width(label) + TS(8))
         draw_text((const uint8_t *)value, xr - w, yc, sel ? C_SELTXT : C_DIM);

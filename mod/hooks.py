@@ -42,7 +42,9 @@ SYSTEM = [
     (0x1bc5a, 0x19a7c, "hk_menu_pagedraw"),
     (0x1c74a, 0x8c88, "hk_boot_post"),     # boot screen: ours, drawn into the logo frame
     (0x14466, 0x8c88, "hk_off_post"),      # power-off screen: ours, drawn into the logo frame
-    (0x109dc, 0xfbf0, "hk_idle"),          # screen saver / auto off: not while recording, HDMI...
+    (0x109dc, 0xfbf0, "hk_idle"),
+    (0x17e12, 0x36878, "hk_video_wb"),     # video mode start: the chosen white balance, not auto          # screen saver / auto off: not while recording, HDMI...
+    (0x12f2a, 0x12874, "hk_upgrade_save"), # after an SD update: keep the settings (stock resets them)
     (0x1b2e4, 0x11d48, "hk_defaults"),     # Setup > Default setting: + our defaults
     (0x1280e, 0x11d48, "hk_defaults"),     # first boot / damaged settings: + our defaults
     (0x1615e, 0x15564, "hk_pb_name"),

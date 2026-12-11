@@ -1,135 +1,160 @@
 # AM04H custom firmware
 
-Custom firmware for the **Annlov AM04H** 7" USB-C digital microscope. The stock firmware keeps doing
-the work (camera, recording, files, USB, menu logic); our own C code, injected into it, redraws the
-whole UI at the panel's full resolution and adds features:
+Custom firmware for the **Annlov AM04H** 7" USB-C digital microscope (Generalplus GPCV5168B).
 
-* menus at 1.5× with anti-aliased shapes, icons and font, and each setting's current value
-* live view: hi-res status icons, recording timer and date stamp; crosshair and grid overlays
-* our own **Tools** tab in the menu (MODE), settings kept across power off
-* our own boot and power-off screens (with the firmware version) and our own defaults
-* scale bar and measuring calipers, calibrated with a ruler (Tools)
-* freeze the live picture (hold DOWN)
-* an SDK, a theme file, text overrides and a PC preview of every screen, so changes are easy
+This is no longer a modified binary with edited pictures. It is **our own C code running inside
+the stock firmware**. The stock code still does what it does well: camera, video and photo
+encoding, SD card, USB and the mode switching. Our code (about 22 KB, in `mod/src/`) is
+compiled into free space in the firmware image and reached from **126 call sites** in the stock
+code. It draws every screen, runs the menu and most of the settings, and adds new features.
 
-See [`mod/README.md`](mod/README.md) for the code and [`docs/STATUS.md`](docs/STATUS.md) for where things stand.
+<p align="center">
+  <img src="docs/screens/menu_video.png" width="32%">
+  <img src="docs/screens/menu_tools.png" width="32%">
+  <img src="docs/screens/menu_white_balance.png" width="32%">
+</p>
+<p align="center">
+  <img src="docs/screens/live_recording.png" width="49%">
+  <img src="docs/screens/scale_measure.png" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screens/boot.png" width="32%">
+  <img src="docs/screens/scale_calibrate.png" width="32%">
+  <img src="docs/screens/live_grid.png" width="32%">
+</p>
 
-![UI preview](docs/ui_preview.png)
+*These pictures are rendered on a PC by the real firmware code with our code inside, in an
+emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 
-> ⚠️ Flashing firmware can brick the device. Always keep a dump of your own flash chip
-> (`firmware/stock_dump.bin` is the dump of mine) and an SPI programmer at hand.
+> ⚠️ Flashing firmware can brick a device. Keep a dump of your own flash chip
+> (`firmware/stock_dump.bin` is mine) and an SPI programmer at hand.
+
+## What it does
+
+**Screens, all drawn by our code at the panel's native 1024×600:**
+* **Menus:** tabs, cards, icons and an anti-aliased font, with each setting's current value shown
+  on its row.
+* **Boot and power-off screens:** show the firmware version. Stock showed a stretched JPEG.
+* **Live view:** status icons, recording timer, date stamp and badges.
+* **Other screens:** message cards, the USB mode screen, playback file name and date, and the SD
+  card update screen with a progress bar.
+
+**Menu and settings:**
+* **Our own menu engine.** `mod/src/menu.c` is a table of pages: mode page, Tools, Setup.
+* **Settings run by our code.** Most settings go through our code, which calls the firmware's
+  own getters and setters, so the camera sees exactly the same values.
+  * Exposure, sharpness and ISO preview live while you scroll. MODE cancels and puts the old
+    value back.
+  * Photo sizes are labelled honestly: `16M (upscaled)` … `1920x1080 (sensor)`.
+* **White balance**, which the stock menu never offered: Auto, Sunlight, Overcast, Tungsten,
+  Fluorescent.
+* **Our own defaults**, applied on "Default setting" and on first boot: 60 Hz, no date stamps,
+  high photo quality.
+* **Settings kept across SD card updates.** The stock updater reset them on purpose.
+
+**Tools tab:**
+* **Crosshair and grid** (thirds or fine), also shown on HDMI.
+* **Freeze:** hold DOWN to freeze the live picture.
+* **Scale bar and measuring calipers**, calibrated once with a ruler.
+* **Status icons:** hi-res, stock or hidden.
+
+**Behaviour fixes:**
+* The screen saver and auto power off no longer trigger while recording or playing a video, on
+  HDMI, with a frozen picture or during calibration.
+* Fixed a lock-up where the buttons stopped working after leaving the menu.
+* The PC camera now shows up as "USB Microscope" instead of "GENERAL - UVC".
+
+## How it works
+
+```
+ stock firmware (decompressed, runs from RAM)
+ ├── camera / encoders / SD / USB / state machine      ← unchanged
+ ├── 126 call sites (BL / B.W) retargeted ──────────┐
+ ├── code cave 0xB4B50–0xBA4A0 (zero-filled)  ◄─────┤  our code: SDK, screens, features
+ └── code cave 0x72270–0x731B8 (dead USB host)◄─────┘  our code: menu engine
+ flash 0x109000: asset pack (icons, font, boot art), inflated on first use
+```
+
+* **Hooks** (`mod/hooks.py`). Each hook says which call site to retarget and what it must call
+  today, so a mismatch stops the build. Every hook falls back to the stock code when it doesn't
+  know what to do.
+* **SDK** (`mod/src/sdk/`):
+  * drawing with anti-aliased lines, rounded rectangles and text;
+  * the asset pack;
+  * key wrapping, with hold detection;
+  * our settings block (`cfg_get` / `cfg_set`), saved with the firmware's own settings;
+  * the idle timer.
+* **Features** (`mod/src/features/`). One file each: a draw function called every frame and a key
+  handler. Listed in `features.c`.
+* **Screens** (`ui_menu.c`, `osd.c`, `screens.c`): the redrawn stock screens.
+* **Menu** (`menu.c`): pages, rows and settings, as tables.
+* **Second code cave.** The stock USB-host stack, left over from the dashcam SDK, can never run:
+  no branch, pointer or address in the whole image reaches it. `docs/dead_code.md` has the proof
+  and the tools.
+* **Safety.** The SD update screen loads our font before any flash write and falls back to stock
+  if it can't. The build refuses unknown bytes in either cave, forces fixed-Huffman compression
+  (the boot loader can't decode anything else), and checks the CRC.
+
+## Install
+
+**SD card:** copy `firmware/gp_cardvr_upgrade.bin` to the root of a FAT32 card, insert it and
+power on. The update takes about a minute, then the device turns off.
+
+**SPI programmer (recovery):** an Arduino Uno flashed with
+`arduino/frser-duino-uno-115200.hex` plus flashrom. Wire CS→D10, MOSI→D11, MISO→D12 and
+SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V.
+
+```
+flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v33_full.bin
+```
+
+## Build and test
+
+```
+pip install pillow numpy scipy capstone unicorn      # + arm-none-eabi-gcc
+python build.py firmware/stock_dump.bin              # -> out/FW_full.bin, out/gp_cardvr_upgrade.bin
+```
+
+Every build is checked on the PC by running the real firmware code, with our hooks, in an ARM
+emulator:
+
+| Check | What it does |
+|---|---|
+| `mod/verify.py` | renders 16 menu screens through the real firmware drawing code |
+| `mod/test_system.py` | display path, keys, settings, scale, idle timer, update hook |
+| `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
+| `mod/audit.py` | 109 screens checked against the layout rules |
+| `mod/screenshots.py` | the pictures in this README |
+
+## Repository
+
+| Path | What |
+|---|---|
+| `mod/src/` | our code (see [`mod/README.md`](mod/README.md) to add a feature or a menu item) |
+| `mod/hooks.py`, `mod/inject.py`, `mod/make.py` | the hook list, the injector, the dev build |
+| `mod/assetpack.py`, `tools/*icons.py`, `tools/boot_screen.py` | icons, font and boot art |
+| `build.py` | release build from a stock dump (reproduces `firmware/FW_v33_full.bin`) |
+| `firmware/` | current build, SD update file, my stock dump |
+| `docs/STATUS.md` | where things stand and what is still stock |
+| `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |
+| `docs/dead_code.md`, `tools/deadcode/` | proof that the second cave is dead code |
+| `docs/legacy/bin_editing.md` | the first approach (editing the stock binary) and the firmware format |
+| `arduino/`, `flash/` | SPI programmer sketch and flashrom layout |
 
 ## Hardware
 
 | | |
 |---|---|
 | Board | DM9H-MAIN-V7 |
-| SoC | Generalplus GPCV5168B |
-| Flash | Boya BY25Q16BSTIG, 2 MB SPI, 3.3 V |
-| Panel | 1024×600 RGB565 (stock UI drawn 1:1 at 320×240; ours uses the full panel) |
-
-## Files
-
-| Path | What |
-|---|---|
-| `firmware/FW_v32_full.bin` | **v32**: current build (our code, see `mod/`). Full 2 MB image, for flashrom |
-| `firmware/FW_v7e_full.bin` | v7e: stock-size menus (graphics only) |
-| `firmware/gp_cardvr_upgrade.bin` | Same firmware for the SD-card updater (first 0x1A7000 bytes) |
-| `firmware/stock_dump.bin` | Original flash dump (restore) |
-| `firmware/CALIB_full.bin` | Calibration build: grid background and coloured sprites, used to measure the layout |
-| `build.py` | Rebuilds `FW_full.bin` from a stock dump (reproduces `FW_v32_full.bin` byte for byte) |
-| `tools/` | Firmware tools (see below) |
-| `flash/layout.txt` | flashrom layout with one region per resource |
-| `arduino/` | Arduino Uno SPI programmer: serprog sketch, frser-duino hex, status-register clearer |
-
-## Build
-
-```
-pip install pillow numpy scipy
-python build.py firmware/stock_dump.bin     # -> out/FW_full.bin, out/gp_cardvr_upgrade.bin
-```
-
-## Flash
-
-**SD card:** copy `gp_cardvr_upgrade.bin` to the root of a FAT32 card, insert, power on.
-(The SD updater stopped accepting updates on my unit after a brick, so I flash with an Arduino.)
-
-**Arduino Uno + flashrom** (Uno flashed with `arduino/frser-duino-uno-115200.hex`, chip wired to
-D10 CS, D11 MOSI, D12 MISO, D13 SCK, 3.3 V through a level shifter, WP and HOLD to 3.3 V):
-
-```
-flashrom -p serprog:dev=COM4:115200,spispeed=500k -l flash/layout.txt ^
-  -i code -i bg -i bars -i insertsd -i daybar -i font -i offlogo -i logo --noverify-all -w firmware/FW_v7e_full.bin
-```
-
-Only include the regions that changed: writing the whole chip at 115200 baud is slow.
-
-## Firmware format (what the tools know)
-
-Flash map of the 2 MB chip:
-
-| Offset | Content |
-|---|---|
-| `0x000000` | Boot header `PGpssiipps` + first stage |
-| `0x010200` | Main code, **GPZP**-compressed (ends ≤ `0x7D000`) |
-| `0x140000` | `GP DV BootLoader v2.2` |
-| `0x154000` | **GPRSPAK** resource pack (sprites, JPEG logos, WAVs, `GPRS.pak`) |
-| `0x157800` | `GPRS.pak`: strings for every language + bitmap fonts |
-| `0x1B9000` | Settings |
-
-* **GPZP** = `"GPZP"` + raw deflate + CRC32 + length. The decompressor only supports
-  **fixed-Huffman** blocks: a dynamic-Huffman stream bricks the device (no boot, no LED).
-  `gpres.gpzp_compress` forces `Z_FIXED` and checks every block.
-* **Sprites** are raw RGB565 LE. `0x8C71` is the transparent colour (stock uses it in
-  `BACKGROUND`, `TOPBAR`, `SELECTBAR_LONG`). Each sprite must fit its original slot.
-* **Icons** are 32×32 RGB565 blocks inside the decompressed code. Menu/tab/footer icons may
-  only use white `0xFFFF`, black `0x0000` and `0x8C71`. On the selected row the firmware turns
-  the **white** pixels blue.
-* **UI font** (English): `GPRS.pak + 0x164C6`, 96 glyphs (ASCII 32–127). Each table entry is
-  `<w, h, bytes_per_row, 0, u32 offset>`, followed by 1-bit rows, MSB first. Stock is 11×19 with
-  2 bytes/row. The firmware uses `w` as the advance width (9 gives the tight Spleen spacing).
-  `gpfont.py` decodes and re-encodes it byte-identically.
-* A table at code `0xBA514` lists UI images as `<w, h, key, x, y>`. Many positions are
-  overridden at run time, so the layout was **measured on the device** instead (below).
-
-## Measured layout (320×240)
-
-Measured with `firmware/CALIB_full.bin` and `tools/rectify.py` + `tools/gridfit.py`
-(photo straightened on the yellow border, then corrected on the 10 px grid, error < 0.5 px).
-
-| Element | Position |
-|---|---|
-| Panel (stock transparent border) | x 6–313, y 6–233 |
-| Tab chip `TOPBAR` 48×32 | x 12 (video) / 62 (setup), y 10 |
-| Tab icons | video ≈ (21, 11), setup ≈ (72, 11) |
-| Title text | right-aligned, last cell ends at x 308, cell top y 25 |
-| Selected row `SELECTBAR_LONG` 296×40 | (13, 51 + 40·i) |
-| Row icon | (19, 54 + 40·i); row text cell (55, 60 + 40·i) |
-| Sub-menu `SELECTBOX_SUB` 256×160 | (56, 46) |
-| Sub-menu selection `SELECTBAR_MIDD` 216×32 | (76, 51 + 39·i), text centred on x 184 |
-| Footer icons | y ≈ 207; page number cell top 212, right edge ≈ 303 |
-
-`tools/preview_measured.py fw.bin out.png` renders the menus from a firmware image with these
-positions, the firmware's own font, icons and sprites (validated against the calibration photo).
-
-## Tools
-
-| Tool | Purpose |
-|---|---|
-| `gpres.py` | GPRSPAK list/export, GPZP (de)compress, sprite replace with slot/CRC checks |
-| `deflate_inspect.py` | Deflate block parser (checks fixed-Huffman only) |
-| `fwanalyze.py` | Dump analyser (map, strings, extracted resources) |
-| `fwlogo.py` | Replace a boot/power-off JPEG in place (same slot, 0xFF padding) |
-| `gpfont.py`, `build_font.py` | Bitmap font decode/encode, Spleen 8×16 import |
-| `theme_openscope.py` | Dark theme sprites |
-| `menu_icons.py`, `osd_icons.py`, `build_v4.py` | Icons into the code + safe recompression |
-| `build_v7*.py` | Measured layout (v7 → v7e) |
-| `calib.py`, `rectify.py`, `gridfit.py`, `zoomlab.py` | Calibration firmware and photo measuring |
-| `variants.py`, `make_poweroff.py` | Boot / power-off logo rendering |
+| SoC | Generalplus GPCV5168B (Cortex-M4F) |
+| Flash | Boya BY25Q16BS, 2 MB SPI, 3.3 V |
+| Panel | 1024×600 RGB565 |
+| Sensor | 1920×1080 (photos above that are upscaled by the firmware) |
+| HDMI | 1280×720 |
 
 ## Fonts and credits
 
+* [Inter](https://rsms.me/inter/) and [Nunito](https://fonts.google.com/specimen/Nunito), SIL Open Font License 1.1
 * [Spleen](https://github.com/fcambus/spleen) by Frederic Cambus, BSD-2-Clause (`assets/fonts/LICENSE-spleen`)
-* [Nunito](https://fonts.google.com/specimen/Nunito) and [Inter](https://rsms.me/inter/), SIL Open Font License 1.1
 * UI style based on OpenScope-2C23T (dark cards, Lucide-style icons)
 * Stock firmware © Annlov / Generalplus. `firmware/*.bin` contain their code.

@@ -60,6 +60,7 @@ typedef struct { uint32_t icon; uint16_t title_id; const char *title; const item
 
 #define S(id_, icon_)        {STOCK, id_, icon_, 0, 0, 0, 0, 0, 0}
 #define F(id_, icon_, st_)   {SET, id_, icon_, 0, 0, 0, 0, 0, &st_}
+#define FL(label_, icon_, st_) {SET, 0, icon_, label_, 0, 0, 0, 0, &st_}   /* a setting with our own name */
 #define M(slot_, icon_, label_, vals_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, 0, 0}
 #define MA(slot_, icon_, label_, vals_, act_) {MOD, 0, icon_, label_, slot_, sizeof(vals_) / sizeof(vals_[0]), vals_, act_, 0}
 #define PAGE(icon_, tid_, title_, arr_) {icon_, tid_, title_, arr_, sizeof(arr_) / sizeof(arr_[0])}
@@ -89,13 +90,18 @@ static const setting_t st_auto_off   = {0x12331, 0x12319, 0,       119, 4,  0, 0
 static const setting_t st_saver      = {0x12359, 0x1233d, 0,       119, 4,  0, 0};
 static const setting_t st_light_freq = {0x12419, 0x123fd, 0x3d451, 129, 2,  0, 0};
 static const setting_t st_line       = {0x123cd, 0x123b1, 0,       33,  2,  0, 0};
+/* White balance: config byte 0x3E, never in the stock menu (its setter 0x11AC5 had no caller) but
+ * still applied by the firmware when the photo mode starts (0x18368 -> 0x36AF1). 0x36AF1 maps
+ * 0..4 to the AWB library's modes (1 auto, 7 daylight, 10 cloudy, 5 tungsten, 6 fluorescent).
+ * Strings 81..85: Auto, Sunlight, Overcast, Tungsten lamp, Fluorescent lamp. */
+static const setting_t st_wb         = {0x11ae1, 0x11ac5, 0x36af1, 81,  5,  1, 0};
 
 static const item_t video[] = { F(5, 0x155d2c, st_video_res), F(6, 0x154d2c, st_exposure_v),
-                                F(7, 0x153d2c, st_stamp_v) };
+                                FL("White balance", 0x544C0007, st_wb), F(7, 0x153d2c, st_stamp_v) };
 static const item_t photo[] = { F(56, 0x155d2c, st_photo_res), F(57, 0x151d2c, st_burst),
                                 F(58, 0x15152c, st_quality), F(59, 0x150d2c, st_sharpness),
                                 F(60, 0x14fd2c, st_iso), F(61, 0x154d2c, st_exposure_p),
-                                F(62, 0x153d2c, st_stamp_p) };
+                                FL("White balance", 0x544C0007, st_wb), F(62, 0x153d2c, st_stamp_p) };
 static const item_t playback[] = { S(93, 0x14e52c), S(94, 0x14dd2c) };
 static const item_t tools[] = {
     M(CFG_CROSS,   0x544C0000, "Crosshair",       v_cross),
@@ -180,11 +186,11 @@ static void draw_p(int pageno)
         if (it->kind == MOD) {
             uint8_t v = cfg_get(it->slot);
             rows[i].value = it->vals[v < it->n ? v : 0];
-        } else if (it->kind == SET && english()) {   /* other languages: the stock row (label + value) */
+        } else if (it->kind == SET && (english() || it->label)) {   /* other languages: the stock row */
             int o;
-            const char *lab = (const char *)skin_str(it->id);
+            const char *lab = it->label ? it->label : (const char *)skin_str(it->id);
             const char *val = st_label(it->st, st_get(it->st), &o);
-            if (lab) own_txt[nown++] = lab;
+            if (lab && !it->label) own_txt[nown++] = lab;
             if (o && val) own_txt[nown++] = val;
             if (lab) { rows[i].label = lab; rows[i].value = val; }
         }

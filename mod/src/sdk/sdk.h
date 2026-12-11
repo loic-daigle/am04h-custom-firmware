@@ -80,6 +80,8 @@ uint32_t sys_frames(void);                 /* frames presented since boot */
 int  sys_live(void);                       /* live camera view (video or photo, not in a menu) */
 int  sys_key_repeat(void);                /* in a key callback: this hold repeats one already reported */
 uint32_t sys_ticks(void);                  /* firmware tick, 1 ms */
+int  sys_menu_repeat(void);                /* UP/DOWN held in a menu: 0 no, 1 repeating, 2 fast (>2.5 s) */
+void sys_menu_moved(void);                 /* the menu handled a step (paces the repeat) */
 void sys_keep_awake(void);                 /* hold off the screen saver and auto power off for 2 s */
 void sys_press(int key);                 /* a short press, as the user would do it */
 

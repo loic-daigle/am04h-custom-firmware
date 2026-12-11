@@ -115,6 +115,21 @@ def main(path, ref=None):
     m.key("OK")
     m.png("/tmp/photo_res.png", (380, 130, 720, 420))
 
+    # while DOWN is held (repeat state as the key task sets it): long lists jump after 2.5 s and
+    # stop at the end instead of wrapping around
+    m = MenuSim(path, 0x101); m.path = path
+    sy = {l.split()[1]: int(l.split()[0], 16) for l in open(path + ".syms")}
+    m.key("DOWN"); m.key("OK")                                  # Resolution list (9 values)
+    res = lambda: m.u.mem_read(0x193b6c + 0x0f, 1)[0]
+    r0 = res()
+    t = struct.unpack('<I', bytes(m.u.mem_read(0x18aa14 + 0x30, 4)))[0]
+    m.u.mem_write(sy["rep_key"], struct.pack('<i', 4)); m.u.mem_write(sy["rep_fired"], struct.pack('<i', 1))
+    m.u.mem_write(sy["rep_t0"], struct.pack('<I', (t - 3000) & 0xffffffff))
+    m.key("DOWN"); m.key("DOWN"); m.key("DOWN"); m.key("DOWN")
+    m.u.mem_write(sy["rep_key"], struct.pack('<i', -1)); m.u.mem_write(sy["rep_fired"], struct.pack('<i', 0))
+    m.key("OK")
+    check(res() == 8, f"held DOWN: jumps 3 at a time, stops on the last value ({r0} -> {res()})")
+
     # stock item through our page: Video > Date stamp (row 2) -> second option
     m = MenuSim(path, 0x100); m.path = path
     before = m.u.mem_read(0x193b6c, 0x60)

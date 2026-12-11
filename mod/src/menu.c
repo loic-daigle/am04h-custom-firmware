@@ -293,14 +293,26 @@ void hk_menu_ok(uint8_t *a0, uint8_t *a1, uint32_t a2, uint32_t a3)
     fw_ok(a0, a1, a2, a3);
 }
 
+/* one step, or while UP/DOWN is held: stop at the ends (no wrap), and after 2.5 s jump 3 items
+ * at a time in long lists */
+static int move_to(int cur, int step, int n)
+{
+    int r = sys_menu_repeat();
+    if (!r) return (cur + step + n) % n;
+    if (r == 2 && n > 6) step *= 3;
+    cur += step;
+    return cur < 0 ? 0 : cur >= n ? n - 1 : cur;
+}
+
 void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t a4)
 {
+    sys_menu_moved();
     if (!on()) return fw_move(a0, a1, msg, a3, a4);
     int step = msg == MSG_NEXT ? 1 : -1;
     if (own_sub) {
         const item_t *it = &tabs[tab]->items[row];
         int n = it->kind == SET ? it->st->n : it->n;
-        sub_sel = (sub_sel + step + n) % n;
+        sub_sel = move_to(sub_sel, step, n);
         if (it->kind == SET && it->st->preview) st_put(it->st, sub_sel);   /* live: exposure... */
         draw(); fw_present();
         return 0;
@@ -308,7 +320,7 @@ void *hk_menu_move(uint8_t *a0, uint8_t *a1, uint32_t msg, uint32_t a3, uint32_t
     if (ENTERING) { ENTERING = 0; draw(); fw_present(); return 0; }
     if (!page_level(a1)) return fw_move(a0, a1, msg, a3, a4);
     int n = tabs[tab]->n;
-    row = (row + step + n) % n;
+    row = move_to(row, step, n);
     draw(); fw_present();
     return 0;
 }

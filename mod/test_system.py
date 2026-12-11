@@ -257,15 +257,22 @@ def main(path, out):
         u.mem_write(KTAB, struct.pack('<H', adc << 4))
         n = len(sent)
         s.call(syms["hk_keyscan"] | 1)
+        if len(sent) > n: s.call(syms["sys_menu_moved"] | 1)      # the menu handles the step
         return sent[n:]
     up_adc = tbl[1 + 5]                                # table: [count?, key0..key6] -> nearest value
     got = scan(up_adc, 20)
     for _ in range(14): got += scan(up_adc, 20)        # 300 ms held
     check(0x7004 not in got, f"held UP < 0.4 s: no repeat yet ({[hex(x) for x in got]})")
     got = []
-    for _ in range(50): got += scan(up_adc, 20)        # 1 s more
-    n_up = got.count(0x7004)
-    check(n_up >= 9, f"held UP in a menu: fast repeat ({n_up} steps in 1 s)")
+    for _ in range(50): got += scan(up_adc, 20)        # 0.3 -> 1.3 s
+    n1 = got.count(0x7004)
+    got = []
+    for _ in range(60): got += scan(up_adc, 20)        # 1.3 -> 2.5 s
+    got = []
+    for _ in range(50): got += scan(up_adc, 20)        # 2.5 -> 3.5 s
+    n3 = got.count(0x7004)
+    check(5 <= n1 <= 8 and n3 >= 20, f"held UP in a menu: repeats, faster after 2.5 s ({n1} then {n3} steps/s)")
+    s.call(syms["sys_menu_moved"] | 1)
     m = key(5, 12)                                     # the stock release event of that hold
     check(m == [], "release after a fast repeat: swallowed (no extra step)")
     scan(0, 200)

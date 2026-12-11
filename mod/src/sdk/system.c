@@ -145,14 +145,26 @@ static void wrap_keys(void)
 
 /* Hold UP or DOWN in a menu to move fast. The stock key scanner (0xF7E9, every ~20 ms) moves on
  * release, and a held key only repeats every ~0.9 s. We hook its call (0x109E0): while UP or
- * DOWN stays down in the menu state, we press it again ourselves, after 0.4 s, every 100 ms, then
- * every 50 ms. The stock events of that hold are then swallowed (no extra step on release). */
+ * DOWN stays down in the menu state we press it again ourselves:
+ *   0.4 s: first step, then every 150 ms;  from 1.5 s: every 70 ms;  from 2.5 s: every 40 ms and
+ *   sys_menu_repeat() = 2 (our lists then jump several items per step).
+ * A new step is only sent once the menu has handled the previous one (sys_menu_moved), so a slow
+ * redraw never queues steps up (no overshoot when the key is let go). The stock events of that
+ * hold are swallowed (no extra step on release). */
 #define fw_keyscan ((void (*)(void))0xf7e9)
 #define fw_key_of  ((uint32_t (*)(uint32_t))0xf755)   /* ADC value -> key index (7 = none) */
 #define KEY_ADC    (*(volatile uint16_t *)KTAB)
 #define APP_STATE  (*(volatile uint16_t *)0x1941c0)
 enum { K_DOWN = 4, K_UP = 5 };
-static uint32_t rep_next, rep_n, rep_up_t;
+static uint32_t rep_next, rep_t0, rep_up_t, rep_post_t;
+static volatile int rep_pending;
+
+int sys_menu_repeat(void)
+{
+    if (rep_key < 0 || !rep_fired) return 0;
+    return fw_ticks() - rep_t0 >= 2500 ? 2 : 1;
+}
+void sys_menu_moved(void) { rep_pending = 0; }
 
 void hk_keyscan(void)
 {
@@ -169,11 +181,14 @@ void hk_keyscan(void)
         return;
     }
     rep_up_t = now;
-    if (k != rep_key) { rep_key = k; rep_fired = 0; rep_n = 0; rep_next = now + 400; return; }
+    if (k != rep_key) { rep_key = k; rep_fired = 0; rep_t0 = now; rep_next = now + 400; return; }
     if ((int32_t)(now - rep_next) < 0) return;
+    if (rep_pending && now - rep_post_t < 400) return;     /* previous step not drawn yet */
+    uint32_t held = now - rep_t0;
     rep_fired = 1;
-    rep_n++;
-    rep_next = now + (rep_n < 6 ? 100 : 50);
+    rep_next = now + (held < 1500 ? 150 : held < 2500 ? 70 : 40);
+    rep_pending = 1;
+    rep_post_t = now;
     sys_press(k);
 }
 

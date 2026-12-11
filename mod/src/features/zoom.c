@@ -25,30 +25,58 @@ static const uint16_t levels[] = {1000, 1875, 2500, 3000, 4000};
 #define NLEV ((int)(sizeof levels / sizeof levels[0]))
 static volatile int level;                    /* index in levels */
 static uint32_t shown_until;
-static volatile uint32_t last_zoomed_t, last_w, last_h;   /* diagnostics for the level pill */
-
 int zoom_x1000(void) { return levels[level]; }
+
+/* the preview job, seen when the firmware sets it up (the scaler then runs it on every sensor
+ * frame by itself, so it is not set up again per frame) */
+static volatile int have_job;
+static volatile uint32_t job_ch, job_fx, job_fy, job_ow, job_oh;
+static int applied;
+static uint32_t base_sx, base_sy;
+#define fw_sx ((uint32_t (*)(uint32_t, uint32_t))0x54af9)   /* x start, whole pixels */
+#define fw_sy ((uint32_t (*)(uint32_t, uint32_t))0x54b15)
+
+static int preview_size(uint32_t w, uint32_t h)
+{
+    /* 864x480 on this unit (the display then shows it full screen); 1024x600/608 kept in case
+     * another mode scales straight to the panel. Exact sizes only: video modes (848x480 WVGA,
+     * 720p, 1080p) and the PC camera never match. */
+    return (w == 864 && h == 480) || (w == FB_W && (h == FB_H || h == 608));
+}
 
 uint32_t hk_scale_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, uint32_t out_h)
 {
-    uint32_t z = levels[level];
-    int live = APP_STATE == ST_VIDEO || APP_STATE == ST_PHOTO;
-    /* the live preview job: 864x480 on this unit (the display then shows it full screen);
-     * 1024x600/608 kept in case another mode scales straight to the panel. Exact sizes only:
-     * video modes (848x480 WVGA, 720p, 1080p) and the PC camera never match. */
-    int screen = (out_w == 864 && out_h == 480) || (out_w == FB_W && (out_h == FB_H || out_h == 608));
-    if (live && !screen) { last_w = out_w; last_h = out_h; }
-    if (z == 1000 || !live || !screen || cfg_get(CFG_ZOOM) == 1 || !fx || !fy)
-        return fw_steps(ch, fx, out_w, fy, out_h);
-    volatile uint32_t *r = (volatile uint32_t *)(ch ? 0xd1400000u : 0xd1300000u);
-    uint32_t zx = fx * 1000 / z, zy = fy * 1000 / z;       /* fits 32 bits: steps < 0x40000 */
-    uint32_t ret = fw_steps(ch, zx, out_w, zy, out_h);
+    uint32_t r = fw_steps(ch, fx, out_w, fy, out_h);
+    if (preview_size(out_w, out_h) && fx && fy) {
+        job_ch = ch; job_fx = fx; job_fy = fy; job_ow = out_w; job_oh = out_h;
+        have_job = 1;
+        applied = 0;                             /* the firmware wrote its own values */
+    }
+    return r;
+}
+
+/* program the preview job's steps and window for level z (1000 = the firmware's values) */
+static void program(uint32_t z)
+{
+    volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
+    /* only while the channel still holds the preview job (a photo / video job set up on it in
+     * between is never touched) */
+    if ((r[0x08 / 4] & 0x1fff) + 1 != job_ow || (r[0x0c / 4] & 0x1fff) + 1 != job_oh) return;
+    if (!applied) { base_sx = r[0x18 / 4] >> 16; base_sy = r[0x1c / 4] >> 16; }
+    if (z == 1000) {
+        fw_steps(job_ch, job_fx, job_ow, job_fy, job_oh);
+        fw_sx(job_ch, base_sx);
+        fw_sy(job_ch, base_sy);
+        applied = 0;
+        return;
+    }
+    uint32_t zx = job_fx * 1000 / z, zy = job_fy * 1000 / z;   /* steps < 0x40000: fits */
     uint32_t in_w = (r[0x20 / 4] & 0x1fff) + 1, in_h = (r[0x24 / 4] & 0x1fff) + 1;
-    uint32_t span_x = zx * out_w, span_y = zy * out_h, full_x = in_w << 16, full_y = in_h << 16;
-    r[0x18 / 4] = span_x < full_x ? ((full_x - span_x) / 2) & ~0xffffu : 0;
-    r[0x1c / 4] = span_y < full_y ? ((full_y - span_y) / 2) & ~0xffffu : 0;
-    last_zoomed_t = sys_ticks();
-    return ret;
+    uint32_t span_x = zx * job_ow, span_y = zy * job_oh, full_x = in_w << 16, full_y = in_h << 16;
+    fw_steps(job_ch, zx, job_ow, zy, job_oh);
+    fw_sx(job_ch, span_x < full_x ? (full_x - span_x) / 2 >> 16 : 0);
+    fw_sy(job_ch, span_y < full_y ? (full_y - span_y) / 2 >> 16 : 0);
+    applied = 1;
 }
 
 /* key action (features/keymap.c: short UP / DOWN in the live view): arg +1 in, -1 out */
@@ -65,6 +93,10 @@ static void frame(uint16_t *fb, int state)
 {
     int live = state == ST_VIDEO || state == ST_PHOTO;
     if (cfg_get(CFG_ZOOM) == 1) level = 0;
+    if (have_job) {
+        uint32_t want = live ? levels[level] : 1000;
+        if (want != 1000 || applied) program(want);
+    }
     if (!live) return;
     /* level: always while zoomed (small), bigger for 1.5 s after a change */
     int z = levels[level];
@@ -73,10 +105,7 @@ static void frame(uint16_t *fb, int state)
     *q++ = '.';
     q = fmt_u(q, (uint32_t)(z % 1000 + 50) / 100 % 10);
     *q++ = 'x';
-    if (z != 1000 && sys_ticks() - last_zoomed_t > 500) {   /* no screen job zoomed: say what was seen */
-        q = fmt_s(q, " ? ");
-        q = fmt_u(q, last_w); *q++ = 'x'; q = fmt_u(q, last_h);
-    }
+    if (z != 1000 && !have_job) q = fmt_s(q, " ?");   /* the preview job was not seen */
     *q = 0;
     int asc = font_ascent(), h = asc * 2, w = g_text_width(s) + asc * 2;
     int x = (FB_W - w) / 2, y = 66;

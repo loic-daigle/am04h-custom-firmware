@@ -58,8 +58,8 @@ firmware code), `mod/test_system.py` (display path, keys, settings, status icons
 ## Code space
 
 Main cave 0xB4B50-0xBA4A0 (22.9 KB, about 3 KB free) and three caves in the dead USB-host stack:
-0x72270 (menu.c), 0x71E4C (zoom.c), 0x73588 (motion.c), a few hundred bytes free each; one more
-dead range, 0x75154-0x75458 (772 B), is unused (docs/dead_code.md).
+0x72270 (menu.c), 0x71E4C (zoom.c), 0x73588 (motion.c), 0x75154 (uvc.c, idle.c), a few
+hundred bytes free each (docs/dead_code.md). Main cave: about 3.4 KB free.
 
 ## Video outputs
 

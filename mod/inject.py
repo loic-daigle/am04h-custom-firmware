@@ -42,6 +42,7 @@ EXTRA_CAVES = [
     (".text2", 0x72270, 0x731B8, "66d857c558c097f98c5494631ecb52ba43fab7a5"),   # usbh_* core
     (".text3", 0x71E4C, 0x7221E, "cc03ded32f15164a1c03b3173095ff5865b7df0a"),   # usbh_disconnect_device
     (".text4", 0x73588, 0x73944, "f18036031ec5dc6a31d53331a8c4e72b274d290d"),   # hub port enable/disable
+    (".text5", 0x75154, 0x75458, "f3fb1f0b70ef734d453e9dc05b27716b1f1ba4c4"),
 ]
 
 

@@ -56,19 +56,18 @@ firmware code), `mod/test_system.py` (display path, keys, settings, status icons
 
 ## Code space
 
-Two caves: 0xB4B50-0xBA4A0 (22.9 KB, ~3.5 KB free) and the dead USB-host stack 0x72270-0x731B8
-(3.9 KB, menu.c, ~0.4 KB free); three more dead USB-host ranges (2.7 KB) are proven and unused
-(docs/dead_code.md).
+Main cave 0xB4B50-0xBA4A0 (22.9 KB, about 3 KB free) and three caves in the dead USB-host stack:
+0x72270 (menu.c), 0x71E4C (zoom.c), 0x73588 (motion.c), a few hundred bytes free each; one more
+dead range, 0x75154-0x75458 (772 B), is unused (docs/dead_code.md).
 
-## Video outputs (analysed for v31)
+## Video outputs
 
-* HDMI: 1280×720 (the firmware's only HDMI mode). The screen's 1024×600 frame (camera picture
-  already scaled down from 1920×1080, plus our UI) is scaled up again by the display scaler
-  (0x71B5/0x7225, queue 0x169E44, frames 0x138000 B). Sharper HDMI would mean feeding 1280×720
-  frames to that path: bigger buffers and every screen at a second size. Not done.
-* PC Camera (UVC): one format, MJPEG 1280×720 at 30 fps (descriptor at RAM 0x15C894),
-  isochronous 1×1024 B per microframe. 1080p would need the webcam task's JPEG encoder and
-  buffers reworked (untested hardware path). The LCD shows the USB mode card meanwhile (0x18F25).
+See docs/video_outputs.md: HDMI path (scan-out scaler, native 1280x720 case), PC camera
+(quality done, 1080p plan).
+
+## Logic still stock
+
+See docs/own_logic.md: battery, idle, key map, remaining menu items, HDMI plug, power key.
 
 ## Still drawn by stock code
 
@@ -92,5 +91,4 @@ Only dead dashcam code. HDMI uses the same frame path as the screen (0x81BC), so
 
 * the **bug list** of the device (needed: each fix is found in the firmware code)
 * playback / thumbnail screens (drawn outside the menu module, not restyled yet)
-* HDMI output path (`0x7D0D`) does not get the overlays yet
 * battery percentage (ADC sum at `0x16A38C+0xC`, needs a calibration from the device)

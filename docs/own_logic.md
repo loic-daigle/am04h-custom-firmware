@@ -1,0 +1,68 @@
+# Logic still decided by stock code (v1.0 analysis)
+
+All drawing is ours already (docs/stock_inventory.md). This page lists the *decisions* the stock
+firmware still makes, what owning each one would give, and how safe and testable it is.
+Addresses are code addresses (Thumb: +1 when called).
+
+## Keep stock (the camera itself)
+
+Sensor and ISP setup, preview scaler, video / photo encoding, AVI writing, file names and folders,
+FAT and SD driver, USB mass storage, the UVC stack, RTC, flash config load / save, the updater.
+These are large, they work, and a mistake there loses recordings or data. We only adjust them
+through settings or narrow hooks (white balance, zoom, PC camera quality, settings across updates).
+
+## Candidates
+
+| # | Area | Stock code | What owning it gives | Risk / test |
+|---|---|---|---|---|
+| 1 | Battery level | `0xF4E8`, every few s | percentage, smoother level, a correct "low" | low; PC-testable logic, needs one discharge log from the device to calibrate |
+| 2 | Idle: screen saver / auto off | `0xFBF0` | one place for the rules (today: stock timers + our `hk_idle` holds) | low; PC-testable |
+| 3 | Live-view keys | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
+| 4 | Remaining stock menu items | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
+| 5 | HDMI plug / unplug | GPIO 28 (`0x10769`) → messages 0x13000000 / 0x14000000, init `0x6F98`, uninit `0x6F04` | needed for native 720p HDMI (docs/video_outputs.md) | high; TV only |
+| 6 | Power key / power-off sequence | `0xF410` ("Power key OFF"), `0x1435A` | e.g. save our state, faster off | medium; device only |
+
+## 1. Battery (`0xF4E8`)
+
+* Samples the ADC (12 bit) and adds `value >> 4` to `KTAB+0x0C` four times, then decides on the
+  sum (`+0x10` counts the samples, `+0x14` = on charger).
+* Level 0–3 in `0x15C5D8+1`, with hysteresis. Sum of four samples:
+
+  | level | main branch | second branch (`+0x14` set, likely on charger; read, not yet confirmed) |
+  |---|---|---|
+  | 3 | > 0x2583 (avg > 2400) | > 0x255B, or > 0x25AB from 2 |
+  | 2 | 0x2448–0x2583 (2322–2400) | 0x2420–0x255B |
+  | 1 | 0x22C0–0x2447 (2224–2321) | 0x2298–0x241F |
+  | 0 | below | below |
+
+* A change posts 0x7019 with the level (status icon).
+* **Low battery:** one sample `>> 4` ≤ 0x842 (2114) four times in a row → "battery_low", message
+  0x5006, then power off (`0x10C00` "Battery low Power off!").
+* Plan: our own reader on the same samples, a moving average and a percentage from a curve
+  (Li-ion: flat in the middle, so 4 levels → about 10 steps is what the ADC supports honestly).
+  Calibration: one log of the averaged value from full to cut-off (the debug overlay can show it),
+  then a table. The power-off threshold stays stock.
+
+## 2. Idle (`0xFBF0`)
+
+* `KTAB+0x98` / `+0x9A` count key-less time; the setting index (0x12358) picks the delay;
+  `0x1936DC` is the idle counter we already reset. Screen saver posts 0x600B
+  ("Turn off Backlight"); auto off goes through `0x13634`.
+* Ours today: `hk_idle` (`0x109DC`) holds the counter while recording, playing, on HDMI, frozen,
+  calibrating, and motion / remote keys reset it.
+* Plan: keep the stock timers, move the "what counts as activity" list fully into one file
+  (`features/idle.c`), so a new rule is one line. Small gain; do it when the next rule is needed.
+
+## 3. Keys (`KTAB`)
+
+* 7 keys, each with an entry at `KTAB+0x3C+12*i` (handler) and press time at `+0x3A+12*i`;
+  two handler sets swapped by state (`hk_keymode`, `0xFB72` / `0x109CE`), and we wrap them
+  (`wrap_keys`): features see every key first and may swallow it.
+* Plan: a table `{state, key, short / long} → action`, with the stock handler as the default
+  action. Makes the camera-button + knob idea (zoom by pot) and remote mapping easy.
+
+## 4. Menu items still stock
+
+Date / time editor (`0x1A98D`), language, format, default, version, delete / protect in playback.
+They are drawn by us, but run stock code. Format and Default already ask for confirmation, with
+Cancel selected first. Moving them gives one menu engine, nothing visible. Low priority.

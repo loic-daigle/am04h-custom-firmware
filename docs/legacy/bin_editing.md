@@ -36,7 +36,7 @@ Flash map of the 2 MB chip:
 
 ## Measured layout (320×240)
 
-Measured with `firmware/CALIB_full.bin` and `tools/rectify.py` + `tools/gridfit.py`
+Measured with a calibration build (`tools/calib.py`, no longer shipped) and `tools/rectify.py` + `tools/gridfit.py`
 (photo straightened on the yellow border, then corrected on the 10 px grid, error < 0.5 px).
 
 | Element | Position |
@@ -62,7 +62,7 @@ positions, the firmware's own font, icons and sprites (validated against the cal
 | `deflate_inspect.py` | Deflate block parser (checks fixed-Huffman only) |
 | `fwanalyze.py` | Dump analyser (map, strings, extracted resources) |
 | `fwlogo.py` | Replace a boot/power-off JPEG in place (same slot, 0xFF padding) |
-| `gpfont.py`, `build_font.py` | Bitmap font decode/encode, Spleen 8×16 import |
+| `gpfont.py` | Bitmap font decode/encode (the Spleen 8×16 import of these versions was removed) |
 | `theme_openscope.py` | Dark theme sprites |
 | `menu_icons.py`, `osd_icons.py`, `build_v4.py` | Icons into the code + safe recompression |
 | `build_v7*.py` | Measured layout (v7 → v7e) |

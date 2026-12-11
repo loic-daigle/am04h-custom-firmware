@@ -156,6 +156,5 @@ emulator:
 ## Fonts and credits
 
 * [Inter](https://rsms.me/inter/) and [Nunito](https://fonts.google.com/specimen/Nunito), SIL Open Font License 1.1
-* [Spleen](https://github.com/fcambus/spleen) by Frederic Cambus, BSD-2-Clause (`assets/fonts/LICENSE-spleen`)
 * UI style based on OpenScope-2C23T (dark cards, Lucide-style icons)
 * Stock firmware © Annlov / Generalplus. `firmware/*.bin` contain their code.

@@ -10,7 +10,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw
 import menu_icons as M
 import build_v7 as V
-import build_font as BF
 import theme_openscope as T
 from gpres import KNOWN_DIMS, SD_IMAGE_END, replace_sprite
 TS = T.SS
@@ -67,10 +66,9 @@ def build(src, dst):
         data, n, slot = replace_sprite(data, name, img)
         print(f"{name:16s} {n:5d}/{slot}")
     open(tmp, "wb").write(data)
-    BF.Y_OFF = -1
-    BF.build(tmp, dst, 9)
+    os.replace(tmp, dst)            # stock UI font kept (the Spleen bitmap font is no longer used)
     open(dst.replace("_full.bin", "_gp_cardvr_upgrade.bin"), "wb").write(open(dst, "rb").read()[:SD_IMAGE_END])
-    os.remove(tmp); os.remove(tmp + ".sd")
+    os.remove(tmp + ".sd")
 
 
 if __name__ == "__main__":

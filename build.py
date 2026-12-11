@@ -8,7 +8,7 @@ Steps (each one checked by the tools; nothing is written outside the regions the
  2. power-off logo tools/make_poweroff.py        -> POWER_OFF_LOGO JPEG slot
  3. theme sprites  tools/theme_openscope.py      (sub-menu box, insert-SD card, date chips ...)
  4. v7e layout     tools/build_v7e.py            (icons in the code, background, tab chip,
-                                                  selection bars, Spleen 8x16 font)
+                                                  selection bars)
  5. mod code      mod/inject.py + mod/src (SDK, menu skin at 1.5x, features; asset pack)
 """
 import os

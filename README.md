@@ -187,7 +187,9 @@ emulator:
 
 ## License
 
-* This project's code and docs: **MIT** (`LICENSE`).
+* This project's code and docs: **GPL-3.0-or-later** (`LICENSE`): you may use, change and share
+  it, and any modified version you distribute (also inside a product's firmware) must come with its
+  source under the same license.
 * Stock firmware © Annlov / GeneralPlus: `firmware/stock_dump.bin` is shared unmodified for owners of
   this microscope; `firmware/*.bin` builds and `re/dec/` contain or derive from it and keep their
   owners' rights. Not affiliated with Annlov.

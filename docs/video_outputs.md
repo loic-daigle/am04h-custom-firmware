@@ -13,7 +13,9 @@ Sensor 1920×1080 (or 1280×720 in 720p video) → **preview scaler** (channel 0
 | +0x20 / +0x24 | input width − 1 / height − 1 |
 
 At 1× the step is 1.875 horizontally, so 47 % of the sensor's columns are never shown.
-The digital zoom (`features/zoom.c`) lowers the steps and sets a centred start: at 1.875× every
+The scaler is reset (`0x54A20`: steps and starts 0) and set up again for every frame (`0xCD19` /
+`0xCC..`: input size `0x54A98`, steps `0x54ABD`, start). The digital zoom (`features/zoom.c`) hooks
+the calls of `0x54ABD`, lowers the steps and sets a centred start for screen-sized jobs: at 1.875× every
 screen pixel is a sensor pixel, and beyond that the picture is enlarged. Photos and videos are
 encoded from the sensor separately, so they always keep the full frame.
 

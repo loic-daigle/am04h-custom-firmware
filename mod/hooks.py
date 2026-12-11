@@ -61,6 +61,14 @@ SYSTEM = [
     (0x633ee, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
     (0x6340a, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
     (0x63414, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x10de, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0x124a, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0x8a02, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0x8b16, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0xaab8, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0xc744, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0xcc88, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
+    (0xcdde, 0x54abc, "hk_scale_steps"),   # scaler steps for a job (zoom: features/zoom.c)
     (0x17e12, 0x36878, "hk_video_wb"),     # video mode start: the chosen white balance, not auto
     (0x12f2a, 0x12874, "hk_upgrade_save"), # after an SD update: keep the settings (stock resets them)
     (0x1b2e4, 0x11d48, "hk_defaults"),     # Setup > Default setting: + our defaults

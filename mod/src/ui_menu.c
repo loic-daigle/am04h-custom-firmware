@@ -10,6 +10,9 @@
  * Coordinates: the stock 320x240 window at (388,180) is scaled around the screen centre:
  *   X = (x - 388) * SC + OX      Y = (y - 180) * SC + OY
  */
+#ifndef MOD_VERSION
+#define MOD_VERSION "dev"
+#endif
 #include "theme.h"
 #include "fwui.h"
 #include "features/mod.h"
@@ -384,9 +387,14 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
 {
     if (!in_window(td->x, td->y) || !font_ok()) return fw_text2(canvas, td, mode);
     cv = canvas;
-    if (*(volatile uint16_t *)0x16a668 == 115) {     /* Version page (0x1B089): centred in its card */
-        const uint8_t *v = (const uint8_t *)td->str;
-        draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(TY(226) + TS(160) / 2), C_TEXT);
+    if (*(volatile uint16_t *)0x16a668 == 115) {     /* Version page (0x1B089): ours, then the stock one */
+        const uint8_t *ours = (const uint8_t *)"Custom firmware " MOD_VERSION;
+        char vb[48];
+        fmt_s(fmt_s(vb, "Stock "), (const char *)td->str);
+        const uint8_t *v = (const uint8_t *)vb;
+        int mid = TY(226) + TS(160) / 2, gap = TS(18);
+        draw_text(ours, TX(439) + (TS(256) - text_width(ours)) / 2, ycell_for(mid - gap), C_TEXT);
+        draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(mid + gap), C_DIM);
         return 0;
     }
     /* footer page number: centred on the footer band like the footer icons */

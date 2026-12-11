@@ -248,6 +248,35 @@ def main(path, out):
     check(idle() == 5000, "2 s later without a new request: counting again")
     u.mem_write(0x169d48, b"\x01"); u.mem_write(0x16a3a8, b"\x00")
 
+    # hold UP in a menu: fast repeat through the stock handler, no extra step on release
+    tbl = struct.unpack('<8I', bytes(u.mem_read(0xa2984, 32)))
+    s.stub(0xf7e8, lambda uc: 0)                       # the stock scan itself: not needed here
+    u.mem_write(0x1941c0, struct.pack('<H', 0x103))
+    def scan(adc, dt):
+        tick(dt)
+        u.mem_write(KTAB, struct.pack('<H', adc << 4))
+        n = len(sent)
+        s.call(syms["hk_keyscan"] | 1)
+        return sent[n:]
+    up_adc = tbl[1 + 5]                                # table: [count?, key0..key6] -> nearest value
+    got = scan(up_adc, 20)
+    for _ in range(14): got += scan(up_adc, 20)        # 300 ms held
+    check(0x7004 not in got, f"held UP < 0.4 s: no repeat yet ({[hex(x) for x in got]})")
+    got = []
+    for _ in range(50): got += scan(up_adc, 20)        # 1 s more
+    n_up = got.count(0x7004)
+    check(n_up >= 9, f"held UP in a menu: fast repeat ({n_up} steps in 1 s)")
+    m = key(5, 12)                                     # the stock release event of that hold
+    check(m == [], "release after a fast repeat: swallowed (no extra step)")
+    scan(0, 200)
+    m = key(5, 3)
+    check(0x7004 in m, "next short UP press works normally")
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100))
+    got = []
+    for _ in range(60): got += scan(up_adc, 20)
+    check(0x7004 not in got, "outside menus: no repeat (stock behaviour)")
+    scan(0, 200)
+
     # after an SD update the stock updater marks the settings invalid (0x55) and saves: ours keeps them
     saved = []
     s.stub(0x12874, lambda uc: saved.append(uc.mem_read(0x193b6c + 6, 1)[0]) or 0)

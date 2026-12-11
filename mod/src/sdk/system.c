@@ -73,6 +73,7 @@ void hk_idle(void)
 
 /* ------------------------------------------------------------------ keys */
 #define KTAB 0x16a38cu
+static int rep_key = -1, rep_fired;
 typedef void (*kfn_t)(uint16_t *);
 static kfn_t orig[2][KEY_N];
 
@@ -102,6 +103,11 @@ static void dispatch(uint16_t *p, int ev)
         hold_seen[i] = 1;
     } else hold_seen[i] = 0;                /* a short press: the key was released */
     dbg_last_key = i | (uint32_t)ev << 4 | (uint32_t)(dur & 0xff) << 8;
+    if ((int)i == rep_key && rep_fired) {          /* held UP/DOWN in a menu: our repeat moved */
+        if (dur < 40) rep_key = -1, rep_fired = 0; /* released: no extra step */
+        *p = 0;
+        return;
+    }
     for (const feature_t *const *f = features; *f; f++)
         if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }
     kfn_t fn = orig[ev][i];
@@ -135,6 +141,40 @@ static void wrap_keys(void)
             e[k] = (uint32_t)w[k];
         }
     }
+}
+
+/* Hold UP or DOWN in a menu to move fast. The stock key scanner (0xF7E9, every ~20 ms) moves on
+ * release, and a held key only repeats every ~0.9 s. We hook its call (0x109E0): while UP or
+ * DOWN stays down in the menu state, we press it again ourselves, after 0.4 s, every 100 ms, then
+ * every 50 ms. The stock events of that hold are then swallowed (no extra step on release). */
+#define fw_keyscan ((void (*)(void))0xf7e9)
+#define fw_key_of  ((uint32_t (*)(uint32_t))0xf755)   /* ADC value -> key index (7 = none) */
+#define KEY_ADC    (*(volatile uint16_t *)KTAB)
+#define APP_STATE  (*(volatile uint16_t *)0x1941c0)
+enum { K_DOWN = 4, K_UP = 5 };
+static uint32_t rep_next, rep_n, rep_up_t;
+
+void hk_keyscan(void)
+{
+    fw_keyscan();
+    uint32_t v = (uint32_t)KEY_ADC >> 4, now = fw_ticks();
+    int k = -1;
+    if (APP_STATE == 0x103 && v >= 300 && v - 300 <= 3796) {
+        uint32_t i = fw_key_of(v);
+        if (i == K_UP || i == K_DOWN) k = (int)i;
+    }
+    if (k < 0) {                                   /* nothing held (or not in a menu) */
+        if (rep_key >= 0 && !rep_fired) rep_key = -1;
+        if (rep_fired && now - rep_up_t > 150) rep_key = -1, rep_fired = 0;  /* release seen by now */
+        return;
+    }
+    rep_up_t = now;
+    if (k != rep_key) { rep_key = k; rep_fired = 0; rep_n = 0; rep_next = now + 400; return; }
+    if ((int32_t)(now - rep_next) < 0) return;
+    rep_fired = 1;
+    rep_n++;
+    rep_next = now + (rep_n < 6 ? 100 : 50);
+    sys_press(k);
 }
 
 void hk_keymode(uint32_t mode)

@@ -18,7 +18,9 @@ static int inited;
 static volatile int shutting_down;
 
 uint32_t sys_frames(void) { return frames; }
-int sys_live(void) { uint16_t s = FW_STATE; return !shutting_down && (s == ST_VIDEO || s == ST_PHOTO); }
+static volatile int usb_menu;          /* inside the USB menu / USB mode loop (0x1BD9D) */
+int sys_usb_menu(void) { return usb_menu; }
+int sys_live(void) { uint16_t s = FW_STATE; return !shutting_down && !usb_menu && (s == ST_VIDEO || s == ST_PHOTO); }
 
 /* Power off (0x14355) shows POWER_OFF_LOGO.JPG through the normal display path while the app
  * state is still video/photo: we hook its first call (0x1435A -> 0x123A4) to know it started,
@@ -39,7 +41,7 @@ int hk_present(void *queue, uint16_t *frame)
     }
     frames++;
     if (frame) {
-        int st = shutting_down ? 0 : FW_STATE;    /* 0: no feature draws on the power-off logo */
+        int st = shutting_down || usb_menu ? 0 : FW_STATE;  /* 0: no feature draws (power off, USB) */
         for (const feature_t *const *f = features; *f; f++)
             if ((*f)->frame) (*f)->frame(frame, st);
     }
@@ -105,6 +107,41 @@ void sys_press(int i)
     *p = 3;
     orig[KEV_RELEASE][i]((uint16_t *)p);
     *p = old;
+}
+
+/* The USB menu (Mass storage / PC camera) and the USB modes run their own loop, 0x1BD9D, called
+ * from 0x13420. Its key table (0xFA50 mode 5) is from the dashcam this firmware comes from: it
+ * puts UP and DOWN on keys 1 and 2, so on this microscope the front UP / DOWN did nothing there
+ * (the remote worked: it calls the handlers directly) and OK neither. While the loop runs we
+ * give the front UP / DOWN / OK their actions, and features stop drawing (no crosshair or zoom
+ * on the USB screens). */
+#define fw_usb_loop ((uint32_t (*)(uint32_t, uint32_t))0x1bd9d)
+#define fw_ok_key   ((uint32_t (*)(uint32_t))0x1035d)          /* the remote's OK action */
+static void usb_up(uint16_t *p)   { ((void (*)(uint16_t *))0xf0a5)(p); }
+static void usb_down(uint16_t *p) { ((void (*)(uint16_t *))0xf149)(p); }
+static void usb_ok(uint16_t *p)   { *p = 0; fw_ok_key(5); }
+static void kw_press(uint16_t *p);
+/* key i has no handler in the current table: give it fn (through our wrapper) */
+static void key_default(int i, kfn_t fn)
+{
+    volatile uint32_t *e = (volatile uint32_t *)(KTAB + 0x30 + 12 * i);
+    if (e[0]) return;
+    orig[KEV_RELEASE][i] = fn;
+    e[0] = (uint32_t)kw_press;
+}
+static void usb_keys(void)
+{
+    key_default(5, usb_up);
+    key_default(4, usb_down);
+    key_default(3, usb_ok);
+}
+uint32_t hk_usb_menu(uint32_t a0, uint32_t a1)
+{
+    usb_menu = 1;
+    usb_keys();
+    uint32_t r = fw_usb_loop(a0, a1);
+    usb_menu = 0;
+    return r;
 }
 
 static void wrap_keys(void)
@@ -195,6 +232,7 @@ void hk_keymode(uint32_t mode)
 {
     fw_keymode(mode);
     wrap_keys();
+    if (usb_menu) usb_keys();                     /* table set again inside the USB loop */
 }
 
 /* ------------------------------------------------------------------ settings */

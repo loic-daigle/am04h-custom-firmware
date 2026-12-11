@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""test_remote.py - IR remote keys through the key map, and the USB menu (features/remote.c,
+sdk/system.c hk_usb_menu / hk_keymode).
+
+    python mod/test_remote.py out/FW_full.bin"""
+import os, sys, struct
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from live import Live, KTAB  # noqa: E402
+
+fails = 0
+def check(ok, what):
+    global fails
+    print(("ok   " if ok else "FAIL ") + what)
+    fails += not ok
+
+path = sys.argv[1]
+lv = Live(path)
+u, s, syms = lv.u, lv.s, lv.syms
+def zoom(): return s.call(syms["zoom_x1000"] | 1)
+def remote(name):
+    n = len(lv.sent)
+    s.call(syms[name] | 1, 1)
+    return [hex(m) for m in lv.sent[n:]]
+
+lv.state(0x100); lv.cfg(11, 0)
+m = remote("hk_remote_up")
+check(zoom() == 1875 and m == [], f"live view: remote UP zooms in, like the front UP ({zoom()}, {m})")
+m = remote("hk_remote_down")
+check(zoom() == 1000 and m == [], "live view: remote DOWN zooms out")
+lv.cfg(11, 1)
+m = remote("hk_remote_up")
+check(zoom() == 1000 and m != [], f"zoom off: remote UP does what it always did ({m})")
+lv.cfg(11, 0)
+lv.state(0x103)
+m = remote("hk_remote_up")
+check(m != [] and zoom() == 1000, f"in a menu: remote UP moves (stock action, {m})")
+m = remote("hk_remote_play")
+check("0x7001" in m, f"in a menu: remote Play = OK ({m})")
+
+# USB menu: the loop's key table (mode 5) has no UP / DOWN / OK on this microscope's keys
+lv.state(0x100)
+u.mem_write(syms["usb_menu"], struct.pack('<I', 1))
+s.call(lv.hk_keymode, 5)
+ents = [struct.unpack('<I', bytes(u.mem_read(KTAB + 0x30 + 12 * i, 4)))[0] for i in range(7)]
+check(all(ents[i] for i in (3, 4, 5)), "USB menu: front OK / DOWN / UP have a handler")
+lv.keys = ents
+m = lv.key(5)
+check(any(x in ("0x7004", "0x702b") for x in map(hex, m)), f"USB menu: front UP moves ({[hex(x) for x in m]})")
+m = lv.key(4)
+check(any(x in ("0x7002", "0x702c") for x in map(hex, m)), f"USB menu: front DOWN moves ({[hex(x) for x in m]})")
+check(zoom() == 1000, "USB menu: UP / DOWN are not zoom steps")
+ref = remote("hk_remote_ok")                   # the remote's camera button: selects on the device
+m = [hex(x) for x in lv.key(3)]
+check(m and m == ref, f"USB menu: front OK does what the remote's camera button does ({m})")
+m = remote("hk_remote_play")
+check(m and m == ref, f"USB menu: remote Play = OK ({m})")
+lv.cfg(0, 0)                                   # crosshair on
+img = lv.show(1)
+cx = struct.unpack('<H', img[(300 * 1024 + 512) * 2:(300 * 1024 + 512) * 2 + 2])[0]
+base = struct.unpack('<H', lv.img[(300 * 1024 + 512) * 2:(300 * 1024 + 512) * 2 + 2])[0]
+check(cx == base, "USB menu / USB mode: no crosshair or zoom pill drawn")
+u.mem_write(syms["usb_menu"], struct.pack('<I', 0))
+img = lv.show(1)
+cx = struct.unpack('<H', img[(300 * 1024 + 512) * 2:(300 * 1024 + 512) * 2 + 2])[0]
+check(cx != base, "back in the live view: crosshair again")
+print("ALL OK" if not fails else f"{fails} FAILED")
+sys.exit(1 if fails else 0)

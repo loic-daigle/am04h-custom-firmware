@@ -70,6 +70,9 @@ jobs:
       - name: Check - digital zoom
         run: python mod/test_zoom.py out/FW_full.bin
 
+      - name: Check - IR remote and USB menu
+        run: python mod/test_remote.py out/FW_full.bin
+
       - name: Check - PC camera quality
         run: python mod/test_uvc.py out/FW_full.bin
 

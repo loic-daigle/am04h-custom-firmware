@@ -46,6 +46,12 @@ SYSTEM = [
     (0x109e0, 0xf7e8, "hk_keyscan"),       # hold UP/DOWN in menus: fast repeat
     (0x1c45c, 0x266dc, "hk_remote_log"),   # IR remote key: counts as activity (screen saver, wake)
     (0x1c486, 0x103bc, "hk_remote_play"),  # IR remote Play: OK in the menus
+    (0x1c496, 0x1035c, "hk_remote_ok"),    # IR remote keys: through the key map first (features/remote.c)
+    (0x1c4a0, 0xf0a4, "hk_remote_up"),
+    (0x1c4aa, 0x10484, "hk_remote_mode"),
+    (0x1c4b4, 0xf300, "hk_remote_rec"),
+    (0x1c4be, 0xf148, "hk_remote_down"),
+    (0x13420, 0x1bd9c, "hk_usb_menu"),     # USB menu / USB mode loop: no overlays, front keys work
     (0x22968, 0x2268c, "hk_uvc_start"),    # PC camera streaming starts (UVC task)
     (0x22952, 0x2272c, "hk_uvc_stop"),     # ... stops
     (0x22b2a, 0x2272c, "hk_uvc_stop"),

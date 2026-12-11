@@ -154,6 +154,7 @@ emulator:
 | `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
 | `mod/test_motion.py` | motion detector: still, grain, exposure, slow light, moving board, hand |
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
+| `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays |
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |

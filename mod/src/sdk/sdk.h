@@ -77,7 +77,8 @@ char *fmt_s(char *p, const char *s);
 
 /* ------------------------------------------------------------------ system */
 uint32_t sys_frames(void);                 /* frames presented since boot */
-int  sys_live(void);                       /* live camera view (video or photo, not in a menu) */
+int  sys_live(void);
+int  sys_usb_menu(void);                   /* the USB menu / USB mode screens are up */                       /* live camera view (video or photo, not in a menu) */
 int  sys_key_repeat(void);                /* in a key callback: this hold repeats one already reported */
 uint32_t sys_ticks(void);                  /* firmware tick, 1 ms */
 int  sys_menu_repeat(void);                /* UP/DOWN held in a menu: 0 no, 1 repeating, 2 fast (>2.5 s) */

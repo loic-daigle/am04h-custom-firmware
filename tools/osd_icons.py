@@ -238,7 +238,10 @@ def charging():
     ic = Icon()
     ic.rrect((3, 9, 26, 23), 3, WHITE, 2)
     ic.rrect((27, 13, 29, 19), 1, WHITE, 1, fill=WHITE)
-    ic.poly([(17.5, 11), (9.5, 17.2), (14.5, 17.2), (12.5, 22), (20.5, 15), (15.5, 15)], GREEN, 0, fill=GREEN)
+    # rounded bolt: filled, then traced with a round-joined line so every corner is soft
+    bolt = [(16.3, 12.5), (11.7, 16.5), (14.8, 16.5), (13.7, 19.5), (18.3, 15.5), (15.2, 15.5)]
+    ic.poly(bolt, GREEN, 0, fill=GREEN)
+    ic.line(bolt + [bolt[0]], GREEN, 1.2)
     return ic.render()
 
 

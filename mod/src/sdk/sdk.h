@@ -84,6 +84,7 @@ int  sys_menu_repeat(void);                /* UP/DOWN held in a menu: 0 no, 1 re
 void sys_menu_moved(void);                 /* the menu handled a step (paces the repeat) */
 void sys_keep_awake(void);                 /* hold off the screen saver and auto power off for 2 s */
 void sys_press(int key);                 /* a short press, as the user would do it */
+int  keymap_run(int key, int dur);         /* features/keymap.c: 1 if a row took the key */
 
 /* settings: 48 bytes that survive power off (saved with the firmware's config) */
 #define CFG_SIZE 48

@@ -218,6 +218,9 @@ def main(path, out):
     check(l1 and l2 and l2[0] < l1[0], f"measure: DOWN brings the calipers closer ({l1[:1]} -> {l2[:1]})")
     m = key(4, 40)
     check(m == [], "measure: hold DOWN still freezes")
+    m = key(4, 40)                                  # unfreeze again
+    m = key(5, 40)
+    check(m == [], "measure: a held UP is ignored (key map row)")
     tick(2000); key(4, 40); tick(2000)
     s.call(syms["scale_calibrate"] | 1, 0)
     show(); m = key(2, 3)

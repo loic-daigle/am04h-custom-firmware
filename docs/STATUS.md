@@ -46,6 +46,7 @@ Public versions start at v1.0; the development builds before it were v26–v38 (
 | Motion = activity | `features/motion.c`: live picture reduced every 250 ms to a 16x10 grid (inner area), gain-normalised, against a slowly following reference; >= 2 blocks changed by > 10 = activity (idle time 0, dark screen woken via 0x16A426). Tools > Motion keeps awake: On / Off / Show (readout). Tested: `mod/test_motion.py` |
 | Screen saver / auto off | all rules in `features/idle.c`: held while recording or playing a video, on HDMI, with a frozen picture or during calibration (table `holds`, hook 0x109DC); motion and remote keys count as activity (`idle_activity`). Stock timers kept |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
+| Key map | `features/keymap.c`: one table says what each key does where (short / hold); actions return 1 to take the key, otherwise the stock handler runs. Today: scale, zoom, freeze |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |
 | Tools tab | crosshair, grid, status icons, values in menus, hold-DOWN freeze; opened with MODE like the rest of the menu; saved with the firmware's config at power off |
 

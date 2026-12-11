@@ -17,7 +17,7 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
 |---|---|---|---|---|
 | 1 | Battery level | `0xF4E8`, every few s | percentage, smoother level, a correct "low" | low; PC-testable logic, needs one discharge log from the device to calibrate |
 | 2 | Idle: screen saver / auto off (**done**) | `0xFBF0` | one place for the rules (today: stock timers + our `hk_idle` holds) | low; PC-testable |
-| 3 | Live-view keys | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
+| 3 | Live-view keys (**done**) | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
 | 4 | Remaining stock menu items | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
 | 5 | HDMI plug / unplug | GPIO 28 (`0x10769`) → messages 0x13000000 / 0x14000000, init `0x6F98`, uninit `0x6F04` | needed for native 720p HDMI (docs/video_outputs.md) | high; TV only |
 | 6 | Power key / power-off sequence | `0xF410` ("Power key OFF"), `0x1435A` | e.g. save our state, faster off | medium; device only |
@@ -54,13 +54,20 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
   HDMI, a feature asking to stay awake) and `idle_activity()` for events (motion, remote key).
   The last rule that held the timer is in `dbg_idle_why` (1 + its index).
 
-## 3. Keys (`KTAB`)
+## 3. Keys (**done**: `features/keymap.c`)
 
-* 7 keys, each with an entry at `KTAB+0x3C+12*i` (handler) and press time at `+0x3A+12*i`;
-  two handler sets swapped by state (`hk_keymode`, `0xFB72` / `0x109CE`), and we wrap them
-  (`wrap_keys`): features see every key first and may swallow it.
-* Plan: a table `{state, key, short / long} → action`, with the stock handler as the default
-  action. Makes the camera-button + knob idea (zoom by pot) and remote mapping easy.
+* 7 keys, each with handlers at `KTAB+0x30+12*i` (short, long) and the press time at
+  `+0x3A+12*i` (a hold is reported at 40 scan ticks, then every ~0.8 s). `0xFA50(mode)` installs
+  them (mode 1 / 3: camera `0xF10D`, key 1 `0xF301`, MODE `0xF1BD`, OK `0xF249`, DOWN `0xF149`,
+  UP `0xF0A5`, key 6 `0xF10D`; mode 5: only keys 1 and 2; no stock "long" handlers). They post
+  the key to the current app state, which decides what it means.
+* We wrap them (`sdk/system.c`, `hk_keymode`). Every key event now goes first through one table
+  `{where, key, short / hold, action, arg}`; the first action that returns 1 takes the key,
+  otherwise the stock handler runs. Rows today: scale (UP/DOWN/OK/MODE while measuring or
+  calibrating), zoom (short UP/DOWN), freeze (hold DOWN). `as_key` sends a key as another one.
+* **LED knob:** the firmware reads only ADC channels 0 and 1 (`0x278BC`: key ladder and battery).
+  The knob is not read by any code, so it is most likely wired straight to the LED driver.
+  Using it for zoom would need it on an ADC pin (board photos / a trace), not just firmware.
 
 ## 4. Menu items still stock
 

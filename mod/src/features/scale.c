@@ -45,27 +45,35 @@ static void step(int dir)
     gap = g < MIN_GAP ? MIN_GAP : g > MAX_GAP ? MAX_GAP : g;
 }
 
-static int key(int k, int ev, int dur)
+/* key actions (features/keymap.c), live view only. Measuring or calibrating:
+ * short UP / DOWN move the calipers, a held UP is ignored (a held DOWN still freezes);
+ * calibrating: OK saves, MODE cancels. */
+static int active(void) { return cal || cfg_get(CFG_SCALE) == 2; }
+
+int scale_step(int arg)                     /* arg +1 / -1; 0: just take the key */
 {
-    (void)ev;
-    if (!sys_live()) return 0;
-    int measuring = !cal && cfg_get(CFG_SCALE) == 2;
-    if (!cal && !measuring) return 0;
-    if (k == KEY_DOWN && dur >= HOLD) return 0;            /* hold DOWN: freeze, as always */
-    if (k == KEY_UP || k == KEY_DOWN) {
-        if (dur < HOLD) step(k == KEY_UP ? 1 : -1);
-        return 1;
-    }
-    if (!cal || dur >= HOLD) return 0;
-    if (k == KEY_OK) {                                    /* save */
-        uint32_t p = (uint32_t)gap * 16 * 1000 / ((uint32_t)cal_ref * (uint32_t)zoom_x1000());  /* back to 1x */
-        cfg_set(CFG_PXMM_LO, (uint8_t)p);
-        cfg_set(CFG_PXMM_HI, (uint8_t)(p >> 8));
-        cal = 0;
-        return 1;
-    }
-    if (k == KEY_MENU) { cal = 0; return 1; }             /* cancel */
-    return 0;
+    if (!active()) return 0;
+    if (arg) step(arg);
+    return 1;
+}
+
+int scale_save(int arg)
+{
+    (void)arg;
+    if (!cal) return 0;
+    uint32_t p = (uint32_t)gap * 16 * 1000 / ((uint32_t)cal_ref * (uint32_t)zoom_x1000());  /* back to 1x */
+    cfg_set(CFG_PXMM_LO, (uint8_t)p);
+    cfg_set(CFG_PXMM_HI, (uint8_t)(p >> 8));
+    cal = 0;
+    return 1;
+}
+
+int scale_cancel(int arg)
+{
+    (void)arg;
+    if (!cal) return 0;
+    cal = 0;
+    return 1;
 }
 
 /* "12.34 mm" from a length in µm */
@@ -152,4 +160,4 @@ static void frame(uint16_t *fb, int state)
     }
 }
 
-const feature_t feat_scale = { "scale", 0, frame, key };
+const feature_t feat_scale = { "scale", 0, frame, 0 };

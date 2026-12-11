@@ -85,6 +85,7 @@ static void dispatch(uint16_t *p, int ev)
         *p = 0;
         return;
     }
+    if (keymap_run((int)i, dur)) { *p = 0; dbg_swallowed++; return; }    /* features/keymap.c */
     for (const feature_t *const *f = features; *f; f++)
         if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }
     kfn_t fn = orig[ev][i];

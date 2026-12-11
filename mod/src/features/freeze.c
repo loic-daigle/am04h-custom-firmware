@@ -15,15 +15,13 @@ static uint32_t saved_size;
 
 int freeze_active(void) { return want; }
 
-static int key(int k, int ev, int dur)
+/* key action (features/keymap.c: hold DOWN in the live view) */
+int freeze_toggle(int arg)
 {
-    (void)ev;
+    (void)arg;
     if (cfg_get(CFG_FREEZE) == 1) return 0;
-    if (k == KEY_DOWN && dur >= HOLD && sys_live()) {
-        if (!sys_key_repeat()) want = !want;          /* once per hold, not every 0.8 s */
-        return 1;
-    }
-    return 0;
+    if (!sys_key_repeat()) want = !want;              /* once per hold, not every 0.8 s */
+    return 1;
 }
 
 int hk_copy(const void *src, void *dst, uint32_t size, uint32_t a3, uint32_t a4)
@@ -55,4 +53,4 @@ static void frame(uint16_t *fb, int state)
     g_text(fb, s, x + asc, y + h / 2 + asc * 36 / 100, C_SELTXT, 16);
 }
 
-const feature_t feat_freeze = { "freeze", 0, frame, key };
+const feature_t feat_freeze = { "freeze", 0, frame, 0 };

@@ -44,8 +44,9 @@ button press, and keep our own settings.
 
 * **State**: `FW_STATE` (`0x1941C0`): `0x100` video, `0x101` photo, `0x102` playback, `0x103` menu.
 * **Keys**: 7 ADC keys. A handler gets the hold time: a press is reported on release (time < 40),
-  a hold is reported once at 40 scan ticks (no release event after it). Feature key callbacks
-  return 1 to swallow the key.
+  a hold is reported once at 40 scan ticks (no release event after it). What a key does is in
+  one table, `src/features/keymap.c` (`{where, key, short / hold, action, arg}`): an action
+  returns 1 to take the key, 0 to let the next row or the stock handler have it.
 * **Settings**: 48 bytes (`cfg_get` / `cfg_set`), stored at `0x193B6C+0x180` in the firmware's own
   512-byte config sector, which it saves at power off when dirty. Our block has its own magic and
   checksum; 0 is every setting's default.

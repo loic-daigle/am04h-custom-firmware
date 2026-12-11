@@ -33,6 +33,12 @@ int freeze_active(void);
 /* activity that counts like a button press (features/idle.c) */
 enum { IDLE_WAKE_NONE = 0, IDLE_WAKE_TASK = 1, IDLE_WAKE_NOW = 2 };
 void idle_activity(int how);
+/* key actions, bound in features/keymap.c: return 1 when they took the key */
+int zoom_step(int arg);
+int freeze_toggle(int arg);
+int scale_step(int arg);
+int scale_save(int arg);
+int scale_cancel(int arg);
 void scale_calibrate(int ref);
 int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */             /* digital zoom of the live view, 1000 = 1x */   /* start calibrating (menu: Calibrate scale) */

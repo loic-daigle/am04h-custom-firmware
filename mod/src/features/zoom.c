@@ -61,12 +61,11 @@ static void apply(void)
     applied = 1;
 }
 
-static int key(int k, int ev, int dur)
+/* key action (features/keymap.c: short UP / DOWN in the live view): arg +1 in, -1 out */
+int zoom_step(int arg)
 {
-    (void)ev;
-    if (!sys_live() || cfg_get(CFG_ZOOM) == 1 || dur >= HOLD) return 0;   /* hold DOWN: freeze */
-    if (k != KEY_UP && k != KEY_DOWN) return 0;
-    int l = level + (k == KEY_UP ? 1 : -1);
+    if (cfg_get(CFG_ZOOM) == 1) return 0;
+    int l = level + arg;
     level = l < 0 ? 0 : l >= NLEV ? NLEV - 1 : l;
     shown_until = sys_ticks() + 1500;
     return 1;
@@ -95,4 +94,4 @@ static void frame(uint16_t *fb, int state)
     g_text(fb, s, x + asc, y + h / 2 + asc * 36 / 100, C_TEXT, 16);
 }
 
-const feature_t feat_zoom = { "zoom", 0, frame, key };
+const feature_t feat_zoom = { "zoom", 0, frame, 0 };

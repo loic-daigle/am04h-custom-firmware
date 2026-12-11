@@ -56,6 +56,9 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 Up to 1.9× every screen pixel is a real sensor pixel, so it is sharper and not just bigger. The
 scale bar follows the zoom. Photos and videos keep the full frame.
 
+**Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
+of the stock 50 (Tools > PC camera quality: High, Stock or Max).
+
 **Tools tab:**
 * **Crosshair and grid** (thirds or fine), also shown on HDMI.
 * **Freeze:** hold DOWN to freeze the live picture.
@@ -151,6 +154,7 @@ emulator:
 | `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
 | `mod/test_motion.py` | motion detector: still, grain, exposure, slow light, moving board, hand |
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
+| `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 

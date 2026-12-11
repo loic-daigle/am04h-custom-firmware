@@ -5,9 +5,13 @@ MEMORY {
     /* second cave: the dead stock USB-host stack (see inject.py, docs/dead_code.md). Code and
      * constants only: it holds stock bytes until we write it, so no .data / .bss there. */
     CAVE2 (rx)  : ORIGIN = 0x72270, LENGTH = 0x731B8 - 0x72270
+    CAVE3 (rx)  : ORIGIN = 0x71E4C, LENGTH = 0x7221E - 0x71E4C
+    CAVE4 (rx)  : ORIGIN = 0x73588, LENGTH = 0x73944 - 0x73588
 }
 SECTIONS {
     .text2 : { */menu.c.o(.text .text.* .rodata .rodata.*) } > CAVE2
+    .text3 : { */zoom.c.o(.text .text.* .rodata .rodata.*) } > CAVE3
+    .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
     .text : { KEEP(*(.text.hook*)) *(.text*) *(.rodata*) } > CAVE
     .data : { *(.data*) } > CAVE
     .bss  : { *(.bss*) *(COMMON) } > CAVE

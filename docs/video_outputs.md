@@ -37,14 +37,22 @@ picture already reduced and our UI on it, goes through a second scaling engine (
 
 * Descriptors (data image, RAM `0x15C894`): MJPEG only, **one frame size, 1280×720 at
   30 fps**. Isochronous endpoint 1 × 1024 B per microframe = about 8 MB/s.
-* Encoding runs in the motion-JPEG task (`0x61xxx`–`0x65xxx`, start message `0x900000` from
-  `usb_webcam_start` `0x22724`), with the JPEG engine at 1280×720.
+* Encoding: the UVC task (`0x228EC`, messages 1 start / 2 stop / 3 frame done) posts
+  `0x900000` (`MSG_AVI_START_ENCODE`) from `0x2268C` and `0xA00000` from `0x2272C` to the video
+  encoder task: the same path as recording.
+* Encoder parameters are set at `0xA680` in the context `0x18AF28`: width / height (+0x58 / +0x5C),
+  JPEG quality (+0x60 / +0x64), frame buffers (count +0x34, size +0x38). Two modes: quality 50 with
+  0x96000 B (600 KB) buffers, or quality 75 with 0x57800 B (350 KB). The quality goes through
+  `0x6AF5C(table, quality, header)` (IJG scaling of the standard tables; 50 = the standard tables
+  as they are); for MJPEG the header is written by `0x6160C`.
+* **Done (v1.0): higher quality.** `features/uvc.c` hooks the 12 calls of `0x6AF5C` and, while the PC
+  camera streams (between the start and stop above), uses quality 85 (Tools > PC camera quality:
+  High), the firmware's (Stock) or 95 (Max). The cap is 85 with the 350 KB buffers, so a busy frame
+  stays inside its buffer. Setup > Version shows the last session: size, stock and used quality,
+  buffer size. Checked by `mod/test_uvc.py` through the firmware's own header setup.
 * **1080p** would need:
   * a second frame descriptor (the probe/commit handling then has to honour it);
-  * the encoder size switched by the selected frame;
-  * a lower frame rate, or a higher JPEG compression. A 1080p MJPEG frame at good quality is about
-    300 KB, which at 30 fps is more than the 8 MB/s endpoint. High-bandwidth isochronous
-    (3 × 1024 B) is untested on this USB controller.
-* **Cheaper:** the JPEG quantisation tables for the webcam stream
-  (`drv_l1_jpeg_quant_*_set`). A higher quality at 720p fits the bandwidth. To be found in the
-  motion-JPEG task.
+  * the encoder size switched by the selected frame (+0x58 / +0x5C come from the stream
+    description at `*0x15C52C`, offsets +0x1A / +0x1C);
+  * a lower frame rate (15-20 fps), since a good 1080p MJPEG frame is about 300-400 KB and the
+    endpoint carries about 8 MB/s; a frame buffer above 600 KB.

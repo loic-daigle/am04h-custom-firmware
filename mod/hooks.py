@@ -46,6 +46,21 @@ SYSTEM = [
     (0x109e0, 0xf7e8, "hk_keyscan"),       # hold UP/DOWN in menus: fast repeat
     (0x1c45c, 0x266dc, "hk_remote_log"),   # IR remote key: counts as activity (screen saver, wake)
     (0x1c486, 0x103bc, "hk_remote_play"),  # IR remote Play: OK in the menus
+    (0x22968, 0x2268c, "hk_uvc_start"),    # PC camera streaming starts (UVC task)
+    (0x22952, 0x2272c, "hk_uvc_stop"),     # ... stops
+    (0x22b2a, 0x2272c, "hk_uvc_stop"),
+    (0x61618, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x61628, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x631c2, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x631ce, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x63344, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x63350, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x6338e, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x63398, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x633e2, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x633ee, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x6340a, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
+    (0x63414, 0x6af5c, "hk_jpeg_q"),          # JPEG quality (motion-JPEG task)
     (0x17e12, 0x36878, "hk_video_wb"),     # video mode start: the chosen white balance, not auto
     (0x12f2a, 0x12874, "hk_upgrade_save"), # after an SD update: keep the settings (stock resets them)
     (0x1b2e4, 0x11d48, "hk_defaults"),     # Setup > Default setting: + our defaults
@@ -88,7 +103,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/remote.c", "features/motion.c", "features/zoom.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

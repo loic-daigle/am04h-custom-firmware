@@ -72,6 +72,7 @@ static const char *const v_onoff[] = {"On", "Off"};
 static const char *const v_scale[] = {"Bar", "Off", "Measure"};
 static const char *const v_calref[] = {"1 mm", "2 mm", "5 mm", "10 mm"};
 static const char *const v_motion[] = {"On", "Off", "Show"};
+static const char *const v_uvcq[] = {"High", "Stock", "Max"};
 
 /* the firmware settings (string id of the item -> its functions, from 0x1B169) */
 static const char *const en_photo_res[] = {
@@ -114,6 +115,7 @@ static const item_t tools[] = {
     MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
     M(CFG_MOTION,  0x544C0009, "Motion keeps awake", v_motion),
     M(CFG_ZOOM,    0x544C000A, "UP/DOWN: zoom",   v_onoff),
+    M(CFG_UVCQ,    0x544C000B, "PC camera quality", v_uvcq),
 };
 static const item_t setup[] = { S(107, 0x14d52c), F(108, 0x14cd2c, st_auto_off), F(109, 0x14c52c, st_saver),
                                 S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x544C0008, st_line),

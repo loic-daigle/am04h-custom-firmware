@@ -372,7 +372,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "zoom": g_zoom, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "zoom": g_zoom, "uvc": g_usb_camera, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

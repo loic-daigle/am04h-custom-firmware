@@ -15,7 +15,8 @@ enum {
     CFG_PXMM_LO = 8,    /* calibration: screen pixels per mm x16 (u16, 0 = not calibrated) */
     CFG_PXMM_HI = 9,
     CFG_MOTION = 10,
-    CFG_ZOOM = 11,      /* UP/DOWN in the live view zoom: 0 on, 1 off */    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
+    CFG_ZOOM = 11,
+    CFG_UVCQ = 12,      /* PC camera JPEG quality: 0 high (85), 1 stock, 2 max (95) */      /* UP/DOWN in the live view zoom: 0 on, 1 off */    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */
@@ -30,4 +31,5 @@ enum {
 
 int freeze_active(void);
 void scale_calibrate(int ref);
-int  zoom_x1000(void);             /* digital zoom of the live view, 1000 = 1x */   /* start calibrating (menu: Calibrate scale) */
+int  zoom_x1000(void);
+char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */             /* digital zoom of the live view, 1000 = 1x */   /* start calibrating (menu: Calibrate scale) */

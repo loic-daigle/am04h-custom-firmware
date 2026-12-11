@@ -392,9 +392,14 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
         char vb[48];
         fmt_s(fmt_s(vb, "Stock "), (const char *)td->str);
         const uint8_t *v = (const uint8_t *)vb;
-        int mid = TY(226) + TS(160) / 2, gap = TS(18);
+        char ub[64];
+        int extra = uvc_info(ub) != 0;
+        int mid = TY(226) + TS(160) / 2 - (extra ? TS(14) : 0), gap = TS(18);
         draw_text(ours, TX(439) + (TS(256) - text_width(ours)) / 2, ycell_for(mid - gap), C_TEXT);
         draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(mid + gap), C_DIM);
+        if (extra)                                    /* facts from the last PC camera session */
+            draw_text((const uint8_t *)ub, TX(439) + (TS(256) - text_width((const uint8_t *)ub)) / 2,
+                      ycell_for(mid + gap * 3), C_DIM);
         return 0;
     }
     /* footer page number: centred on the footer band like the footer icons */

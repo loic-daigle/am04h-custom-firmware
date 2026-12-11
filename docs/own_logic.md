@@ -18,7 +18,7 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
 | 1 | Battery level | `0xF4E8`, every few s | percentage, smoother level, a correct "low" | low; PC-testable logic, needs one discharge log from the device to calibrate |
 | 2 | Idle: screen saver / auto off (**done**) | `0xFBF0` | one place for the rules (today: stock timers + our `hk_idle` holds) | low; PC-testable |
 | 3 | Live-view keys (**done**) | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
-| 4 | Remaining stock menu items | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
+| 4 | Remaining stock menu items (checked: stay stock actions) | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
 | 5 | HDMI plug / unplug | GPIO 28 (`0x10769`) → messages 0x13000000 / 0x14000000, init `0x6F98`, uninit `0x6F04` | needed for native 720p HDMI (docs/video_outputs.md) | high; TV only |
 | 6 | Power key / power-off sequence | `0xF410` ("Power key OFF"), `0x1435A` | e.g. save our state, faster off | medium; device only |
 
@@ -69,8 +69,20 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
   The knob is not read by any code, so it is most likely wired straight to the LED driver.
   Using it for zoom would need it on an ADC pin (board photos / a trace), not just firmware.
 
-## 4. Menu items still stock
+## 4. Menu items still stock (checked: keep them as stock actions)
 
-Date / time editor (`0x1A98D`), language, format, default, version, delete / protect in playback.
-They are drawn by us, but run stock code. Format and Default already ask for confirmation, with
-Cancel selected first. Moving them gives one menu engine, nothing visible. Low priority.
+Our menu engine (`mod/src/menu.c`) already owns every page, the order, the moves and the drawing.
+The items below are opened from it (`S(id)` rows) and hand over to the stock handler `0x1B169`
+(case per string id) for what happens inside. None of them is a plain value, so `setting_t` does
+not fit, and redoing them would only add risk:
+
+| Item (string id) | Stock case | Why it stays stock |
+|---|---|---|
+| Date / time (107) | `0x1B286` | an editor (`0x1A98D`, drawn by us) writing the RTC |
+| Language (110) | `0x1B360` | get `0x1248C` (1-based byte `0x193B6C`), set `0x12470`; but the list has one entry per language in the resource pack (`0x14A1C()` − 4 = 12) and each is that language's own name (string 0 of its table): non-Latin scripts our font does not have |
+| Format (113) | `0x1B2F2` | erases the card; confirmation with Cancel first |
+| Default (114) | `0x1B2CA` | `0x11D48` factory values (+ ours through `hk_defaults`), confirmation |
+| Version (115) | `0x1B25C` | an info page (text is ours) |
+| Delete (93), Protect (94) | `0x1B3EA`, `0x1B52E` | file operations with confirmations |
+
+If one of them ever needs a change, the hook goes on its case in `0x1B169`, not on a rewrite.

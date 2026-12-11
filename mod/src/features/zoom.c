@@ -11,7 +11,8 @@
  * output size, then the job starts. (v1.0 wrote the registers once per displayed frame, after
  * the job: the next reset wiped it, so only the level pill changed.) We hook the calls of
  * 0x54ABD: for a job that makes a screen-sized picture (1024 x 600/608) in the live view, the
- * steps are divided by the zoom and the starts (+0x18 / +0x1C, 16.16) centre the window. The
+ * steps are divided by the zoom and the starts (+0x18 / +0x1C, 16.16) centre the window.
+ * On the device the preview job is 864x480 (seen with the level pill diagnostic). The
  * reset clears them for the next job, so photos, videos and anything else are never affected.
  * Registers: +0x08 out w-1, +0x0C out h-1, +0x10 / +0x14 steps, +0x18 / +0x1C starts,
  * +0x20 / +0x24 in w-1 / h-1. Setting CFG_ZOOM: 0 on (UP/DOWN zoom), 1 off. */
@@ -32,7 +33,10 @@ uint32_t hk_scale_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, u
 {
     uint32_t z = levels[level];
     int live = APP_STATE == ST_VIDEO || APP_STATE == ST_PHOTO;
-    int screen = out_w == FB_W && (out_h == FB_H || out_h == 608);
+    /* the live preview job: 864x480 on this unit (the display then shows it full screen);
+     * 1024x600/608 kept in case another mode scales straight to the panel. Exact sizes only:
+     * video modes (848x480 WVGA, 720p, 1080p) and the PC camera never match. */
+    int screen = (out_w == 864 && out_h == 480) || (out_w == FB_W && (out_h == FB_H || out_h == 608));
     if (live && !screen) { last_w = out_w; last_h = out_h; }
     if (z == 1000 || !live || !screen || cfg_get(CFG_ZOOM) == 1 || !fx || !fy)
         return fw_steps(ch, fx, out_w, fy, out_h);

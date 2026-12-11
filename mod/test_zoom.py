@@ -39,7 +39,7 @@ def key(i, dur=3):
 def zoom(): return s.call(syms["zoom_x1000"] | 1)
 
 JOB = s.alloc(0x28, bytes(0x28))
-def job(ch=0, in_w=1920, in_h=1080, out_w=1024, out_h=600):
+def job(ch=0, in_w=1920, in_h=1080, out_w=864, out_h=480):
     """one frame's scaler job, run by the firmware's own code (0xCD19)"""
     j = struct.pack('<B3xIIIIIIII', ch, in_w, in_h, out_w, out_h, 0, 0x1000000, 0, 0) + bytes(4)
     u.mem_write(JOB, j)
@@ -48,14 +48,14 @@ def job(ch=0, in_w=1920, in_h=1080, out_w=1024, out_h=600):
     return rd(0x10, b), rd(0x14, b), rd(0x18, b), rd(0x1c, b)
 
 fx0, fy0, sx0, sy0 = job()
-check(abs(fx0 - (1920 << 16) // 1024) < 4 and sx0 == 0 and sy0 == 0,
+check(abs(fx0 - (1920 << 16) // 864) < 4 and sx0 == 0 and sy0 == 0,
       f"1x: the firmware's own steps ({fx0 / 65536:.3f}, {fy0 / 65536:.3f}), starts 0")
 key(5)
 fx, fy, sx, sy = job()
 check(zoom() == 1875, f"UP: 1.9x ({zoom()})")
-check(abs(fx - 0x10000) < 0x200, f"1.9x: one sensor pixel per screen pixel (x step {fx / 65536:.3f})")
-check(abs((sx >> 16) * 2 + fx * 1024 / 65536 - 1920) <= 2, f"1.9x: centred horizontally (start {sx >> 16})")
-check(abs((sy >> 16) * 2 + fy * 600 / 65536 - 1080) <= 2, f"1.9x: centred vertically (start {sy >> 16})")
+check(abs(fx * 1875 / 1000 - fx0) < 64, f"1.9x: step divided by 1.875 ({fx / 65536:.3f})")
+check(abs((sx >> 16) * 2 + fx * 864 / 65536 - 1920) <= 2, f"1.9x: centred horizontally (start {sx >> 16})")
+check(abs((sy >> 16) * 2 + fy * 480 / 65536 - 1080) <= 2, f"1.9x: centred vertically (start {sy >> 16})")
 f2 = job()
 check(f2 == (fx, fy, sx, sy), "every frame's job gets the same window (the reset does not undo it)")
 for _ in range(5): key(5)
@@ -63,6 +63,10 @@ fx, fy, sx, sy = job()
 check(zoom() == 4000 and abs(fx * 4 - fx0) < 8, f"UP x5: stops at 4x (step {fx / 65536:.3f})")
 c = job(ch=1)
 check(c[0] < fx0 and c[2] > 0, "the other scaler channel, same size: zoomed too")
+p6 = job(out_w=1024, out_h=600)
+check(p6[2] > 0, "a 1024x600 preview job: zoomed too")
+w = job(out_w=848, out_h=480)
+check(w[2] == 0 and w[3] == 0, "848x480 (WVGA video): untouched")
 big = job(out_w=1920, out_h=1080)
 check(big[2] == 0 and big[3] == 0 and abs(big[0] - 0x10000) < 4, "a full-size job (photo / video sizes): untouched")
 u.mem_write(0x1941c0, struct.pack('<H', 0x102))

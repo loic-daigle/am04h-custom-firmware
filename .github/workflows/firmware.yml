@@ -71,7 +71,7 @@ jobs:
         run: python mod/audit.py out/FW_full.bin
 
       - name: Upload firmware
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: firmware-${{ env.VERSION || github.sha }}
           path: |
@@ -81,7 +81,7 @@ jobs:
 
       - name: Upload check images
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: checks-${{ env.VERSION || github.sha }}
           path: |

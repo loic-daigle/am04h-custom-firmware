@@ -25,7 +25,7 @@ def remote(name):
 
 lv.state(0x100); lv.cfg(11, 0)
 m = remote("hk_remote_up")
-check(zoom() == 1000 and m != [], f"live view: remote UP goes through the key map, then its stock action (zoom suspended; {m})")
+check(zoom() == 1000 and m != [], f"live view, no preview job seen: remote UP goes through the key map, then its stock action ({m})")
 lv.cfg(11, 1)
 m = remote("hk_remote_up")
 check(zoom() == 1000 and m != [], f"zoom off: remote UP does what it always did ({m})")

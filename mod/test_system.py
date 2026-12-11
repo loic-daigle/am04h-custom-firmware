@@ -136,7 +136,7 @@ def main(path, out):
     check(0x702c in m, "other keys reach the firmware")
     s.call(cfg_set, 11, 0)
     m = key(4, 3)
-    check(0x702c in m, "zoom suspended (froze the device): short DOWN in the live view does what it always did")
+    check(0x702c in m, "zoom on, no preview job seen yet: short DOWN in the live view does what it always did")
 
     # live-view status icons: battery, photo mode, SD, record dot visible; hi-res from the pack
     bits = (1 << 4) | (1 << 5) | (1 << 16) | (1 << 10)

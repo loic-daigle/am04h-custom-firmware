@@ -196,9 +196,11 @@ void sys_menu_moved(void)
     rep_pending = 0;
 }
 
+void zoom_watchdog(void);
 void hk_keyscan(void)
 {
     fw_keyscan();
+    zoom_watchdog();
     uint32_t v = HELD_ADC, now = fw_ticks();
 #ifdef MENU_TIMING
     tm_scans++;

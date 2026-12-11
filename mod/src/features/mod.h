@@ -17,6 +17,7 @@ enum {
     CFG_MOTION = 10,    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
     CFG_ZOOM = 11,      /* UP/DOWN in the live view zoom: 0 on, 1 off */
     CFG_UVCQ = 12,      /* PC camera JPEG quality: 0 high (85), 1 stock, 2 max (95) */
+    CFG_ZWAY = 13,      /* zoom: how the scaler takes new steps (features/zoom.c), found on the device */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */

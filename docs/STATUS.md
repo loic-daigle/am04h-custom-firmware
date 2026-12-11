@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v36)
+## Ours today (v37)
 
 | Area | State |
 |---|---|
@@ -35,6 +35,9 @@ nothing to add.
 | Settings across updates | the stock updater marks the settings invalid after flashing (0x12F26); `hk_upgrade_save` keeps them valid (works from the update after v33) |
 | Menu keys | hold UP/DOWN in any menu, option list or the date editor: repeat after 0.4 s (every 150 ms), faster from 1.5 s (70 ms) and 2.5 s (40 ms, long lists jump 3); stops at the ends while held; paced by the redraw (`hk_keyscan`, 0x109E0; reads the held key from the scanner state 0x1936EA, since the ADC result is shared with the battery channel); no extra step on release |
 | Version page | "Custom firmware vNN" and the stock version below |
+| Live view corners | one 18-px margin for the visible glyph of every corner / edge icon (glyph insets from the pack, `pent_t.extra`), the time pill and the badges |
+| Live date / time | follows the date stamp setting of the mode: hidden when Off, date only for photo "Date" |
+| IR remote | 3-bit code on GPIO 0x27/0x2E/0x38, actions in 0x1C439; a remote key now counts as activity (screen saver / auto off, wakes the screen), Play = OK in the menus |
 | Screen saver / auto off | held while recording or playing a video, on HDMI, with a frozen picture or during calibration (`hk_idle`, 0x109DC) |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |

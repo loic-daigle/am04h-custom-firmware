@@ -113,7 +113,7 @@ static const item_t tools[] = {
     MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
 };
 static const item_t setup[] = { S(107, 0x14d52c), F(108, 0x14cd2c, st_auto_off), F(109, 0x14c52c, st_saver),
-                                S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x14ed2c, st_line),
+                                S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x544C0008, st_line),
                                 S(113, 0x14952c), S(114, 0x148d2c), S(115, 0x14852c) };
 
 static const page_t p_video    = PAGE(0x157d2c, 1, 0, video);

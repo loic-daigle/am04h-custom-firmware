@@ -343,6 +343,12 @@ def g_wb(g):           # white balance: Lucide "sun" (rays) with a half-filled c
         g.line([(C + 8.5 * math.cos(a), C + 8.5 * math.sin(a)), (C + 11.5 * math.cos(a), C + 11.5 * math.sin(a))])
 
 
+def g_lineassist(g):   # Line assist: the screen with one centred horizontal and vertical line
+    g.rrect((4, 6, 28, 26), 3, 2)
+    g.line([(16, 6), (16, 26)])
+    g.line([(4, 16), (28, 16)])
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -351,7 +357,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

@@ -285,6 +285,18 @@ def main(path, out):
     check(0x7004 not in got, "outside menus: no repeat (stock behaviour)")
     scan(0, 200)
 
+    # IR remote: a key counts as activity; Play is OK in the menus, playback elsewhere
+    calls = []
+    s.stub(0x1035c, lambda uc: calls.append("ok") or 0)
+    s.stub(0x103bc, lambda uc: calls.append("play") or 0)
+    s.stub(0x266dc, lambda uc: 0)
+    u.mem_write(0x1936dc, struct.pack('<I', 9000))
+    s.call(syms["hk_remote_log"] | 1, 0, 6)
+    check(struct.unpack('<I', bytes(u.mem_read(0x1936dc, 4)))[0] == 0, "IR remote key resets the screen saver / auto off time")
+    u.mem_write(0x1941c0, struct.pack('<H', 0x103)); s.call(syms["hk_remote_play"] | 1, 1)
+    u.mem_write(0x1941c0, struct.pack('<H', 0x100)); s.call(syms["hk_remote_play"] | 1, 1)
+    check(calls == ["ok", "play"], f"IR remote Play: OK in the menus, playback in the live view ({calls})")
+
     # after an SD update the stock updater marks the settings invalid (0x55) and saves: ours keeps them
     saved = []
     s.stub(0x12874, lambda uc: saved.append(uc.mem_read(0x193b6c + 6, 1)[0]) or 0)

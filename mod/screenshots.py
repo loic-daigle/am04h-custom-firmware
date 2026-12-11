@@ -44,7 +44,9 @@ def live_shots(path, out):
     def calibrated(lv, mode):
         lv.cfg(8, 960 & 0xff); lv.cfg(9, 960 >> 8)          # 60 px per mm
         lv.cfg(6, mode)
-    shot("live_recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1)))
+    shot("live_recording", lambda lv: (lv.icons(4, 6, 10, 16), lv.recording(0, 12, 34), lv.stamp(1),
+                                       lv.u.mem_write(0x193b6c + 0x12, b"\x01"),          # video date stamp on
+                                       lv.u.mem_write(0x1941c0, (0x100).to_bytes(2, "little"))))
     shot("live_grid", lambda lv: (lv.icons(4, 5, 16), lv.cfg(0, 2), lv.cfg(1, 1)))
     shot("scale_bar", lambda lv: (lv.icons(4, 5, 16), calibrated(lv, 0)))
     shot("scale_measure", lambda lv: (lv.icons(4, 5, 16), calibrated(lv, 2)))

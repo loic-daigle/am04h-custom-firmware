@@ -18,6 +18,22 @@
 #define OSD_BLINK (*(const volatile uint8_t *)(0x169d48 + 0xe))
 #define N_SLOTS 81
 
+/* One margin for everything in the live-view corners and along its edges: icons, the time /
+ * date pill, the resolution badge. For icons it is the visible glyph that sits at the margin:
+ * the pack gives each icon's transparent border (assetpack.py, pent_t.extra). */
+#define EDGE      18
+
+/* new position of a stock slot (p, size sz) drawn n px wide on an axis of length len.
+ * Edge groups keep their stock spacing (x1.5) but start at the common margin: stock put the
+ * mode icon 20 px from the left, the left column 5, the battery 18 from the right... */
+static int place_edge(int p, int sz, int n, int len, int near0, int nearend, int in0, int inend)
+{
+    int c = p + sz / 2;
+    if (c < len / 3) { int d = p - near0; return EDGE - in0 + (d > 0 ? d * 3 / 2 : 0); }
+    if (c > len - len / 3) { int d = (len - p - sz) - nearend; return len - EDGE + inend - n - (d > 0 ? d * 3 / 2 : 0); }
+    return c - n / 2 + (c - len / 2) / 2;
+}
+
 /* new position of a 32-px slot drawn n px wide, on an axis of length len */
 static int place(int p, int sz, int n, int len)
 {
@@ -53,7 +69,12 @@ void hk_osd(uint16_t *fb)
         const uint8_t *data;
         const pent_t *e = asset_t((uint32_t)img, T_ICONC, &data);
         if (e) {
-            g_iconc(fb, e, data, place(d->x, d->w, e->w, FB_W), place(d->y, d->h, e->h, FB_H), 16);
+            /* stock edge offsets: x 20 (mode) / 5 (left column), right 18 (battery, SD);
+             * y 10 (top row) / bottom 15 (battery) */
+            int in = e->extra;
+            int px = place_edge(d->x, d->w, e->w, FB_W, d->x >= 20 ? 20 : 5, 18, in & 15, in >> 8 & 15);
+            int py = place_edge(d->y, d->h, e->h, FB_H, d->y >= 10 ? 10 : 0, 15, in >> 4 & 15, in >> 12 & 15);
+            g_iconc(fb, e, data, px, py, 16);
             continue;
         }
         stock_slot(fb, d, img);
@@ -110,7 +131,8 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
     int asc = font_ascent();
     int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * 3;
-    pill_text(fb, s, (FB_W - w) / 2, y * 3 / 2, red && !(OSD_BLINK & 1) ? 1 : 2);
+    (void)y;                                      /* top centre, at the common edge margin */
+    pill_text(fb, s, (FB_W - w) / 2, EDGE, red && !(OSD_BLINK & 1) ? 1 : 2);
 }
 
 void hk_stamp(uint16_t *fb)
@@ -118,6 +140,15 @@ void hk_stamp(uint16_t *fb)
     int mode = cfg_get(CFG_OSD), m = STAMP_MODE;
     if (mode == 1 || m < 1 || m > 3 || !font_ok()) { fw_stamp(fb); return; }
     if (mode == 2) return;
+    /* live view: shown as the date stamp setting of the mode says (the stock always showed it).
+     * Video: byte 0x12 (0 off, 1 on). Photo: byte 0x34 (0 off, 1 date, 2 date and time). */
+    int only_date = 0;
+    if (m != 3) {
+        uint16_t st = *(volatile uint16_t *)0x1941c0;
+        uint8_t v = *(volatile uint8_t *)(0x193b6c + (st == 0x101 ? 0x34 : 0x12));
+        if ((st == 0x100 || st == 0x101) && v == 0) return;
+        only_date = st == 0x101 && v == 1;
+    }
     int32_t tm[8];
     if (m == 3) fw_file_time(tm); else fw_rtc_get(tm);
     int year = tm[5], mon = tm[4], day = tm[3];
@@ -129,17 +160,19 @@ void hk_stamp(uint16_t *fb)
         p = a > 99 ? fmt_u(p, (uint32_t)a) : two(p, a); *p++ = '/';
         p = b > 99 ? fmt_u(p, (uint32_t)b) : two(p, b); *p++ = '/';
         p = c > 99 ? fmt_u(p, (uint32_t)c) : two(p, c);
-        p = fmt_s(p, "  ");
+        if (!only_date) p = fmt_s(p, "  ");
     }
-    p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]);
-    if (m != 3) { *p++ = ':'; p = two(p, tm[0]); }
+    if (!only_date) {
+        p = two(p, tm[2]); *p++ = ':'; p = two(p, tm[1]);
+        if (m != 3) { *p++ = ':'; p = two(p, tm[0]); }
+    }
     int asc = font_ascent();
     if (m == 3) {                     /* playback: the file's date, right side above the battery */
         int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * 2;
-        pill_text(fb, s, FB_W - 16 - w, 522 - asc * 2, 0);
+        pill_text(fb, s, FB_W - EDGE - w, 522 - asc * 2, 0);
         return;
     }
-    pill_text(fb, s, 16, FB_H - 16 - asc * 2, 0);
+    pill_text(fb, s, EDGE, FB_H - EDGE - asc * 2, 0);
 }
 
 
@@ -213,11 +246,11 @@ void hk_dynosd(uint16_t *fb)
         if (t && t->s[0]) {
             int tw = g_text_tab(fb, t->s, 0, 0, 0, 0), pw = tw + asc * 2;
             int c = x + w / 2, px;
-            if (c > FB_W * 2 / 3) px = FB_W - 16 - pw;              /* right column */
-            else if (c < FB_W / 3) px = 16;                         /* left column */
+            if (c > FB_W * 2 / 3) px = FB_W - EDGE - pw;            /* right column */
+            else if (c < FB_W / 3) px = EDGE;                       /* left column */
             else px = place(x, w, pw, FB_W);
             int py = place(y, hh, h, FB_H);
-            if (py < 12) py = 12;
+            if (py < EDGE) py = EDGE;
             for (int k = 0; k < nu; k++)                            /* below a pill it would touch */
                 if (py < used[k][1] + h + 6 && py + h + 6 > used[k][1] && (px < FB_W / 2) == (used[k][0] < FB_W / 2))
                     py = used[k][1] + h + 6;

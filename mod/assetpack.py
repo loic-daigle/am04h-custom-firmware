@@ -104,7 +104,7 @@ def build_icons():
     for key, name in ((0x55534230, "usb_storage"), (0x55534231, "usb_camera"), (0x55534232, "usb_charge")):
         items.append((key, name, 32, lambda n=name: M.menu_icon(n)))
     # our menu (menu.c): Tools rows 'TL'00.., the Tools tab 'TL'10
-    for i, name in enumerate(("crosshair", "grid", "status", "values", "freeze", "scale", "calibrate", "wb")):
+    for i, name in enumerate(("crosshair", "grid", "status", "values", "freeze", "scale", "calibrate", "wb", "lineassist")):
         items.append((0x544C0000 + i, name, 32, lambda n=name: M.menu_icon(n)))
     items.append((0x544C0010, "tools_tab", 32, M.tab_tools))
     items.append((0x156D2C, "playback_tab", 32, M.tab_playback))   # Playback page tab (stock image address)
@@ -142,7 +142,12 @@ def osd_entries():
                 r, g, b = col.getpixel((x, y))
                 v = (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)
                 raw += struct.pack("<HB", v, a.getpixel((x, y)))
-        out.append((key, T_ICONC, col.size[0], col.size[1], 0, bytes(raw), f"osd_{key:x}"))
+        # extra: transparent border around the glyph (left | top << 4 | right << 8 | bottom << 12),
+        # so the firmware can put the visible glyph, not its cell, at the screen margin
+        bb = a.point(lambda v: 255 if v >= 128 else 0).getbbox() or (0, 0, col.size[0], col.size[1])
+        ins = [min(15, bb[0]), min(15, bb[1]), min(15, col.size[0] - bb[2]), min(15, col.size[1] - bb[3])]
+        extra = ins[0] | ins[1] << 4 | ins[2] << 8 | ins[3] << 12
+        out.append((key, T_ICONC, col.size[0], col.size[1], extra, bytes(raw), f"osd_{key:x}"))
     return out
 
 

@@ -42,9 +42,11 @@ SYSTEM = [
     (0x1bc5a, 0x19a7c, "hk_menu_pagedraw"),
     (0x1c74a, 0x8c88, "hk_boot_post"),     # boot screen: ours, drawn into the logo frame
     (0x14466, 0x8c88, "hk_off_post"),      # power-off screen: ours, drawn into the logo frame
-    (0x109dc, 0xfbf0, "hk_idle"),
+    (0x109dc, 0xfbf0, "hk_idle"),          # screen saver / auto off: not while recording, HDMI...
     (0x109e0, 0xf7e8, "hk_keyscan"),       # hold UP/DOWN in menus: fast repeat
-    (0x17e12, 0x36878, "hk_video_wb"),     # video mode start: the chosen white balance, not auto          # screen saver / auto off: not while recording, HDMI...
+    (0x1c45c, 0x266dc, "hk_remote_log"),   # IR remote key: counts as activity (screen saver, wake)
+    (0x1c486, 0x103bc, "hk_remote_play"),  # IR remote Play: OK in the menus
+    (0x17e12, 0x36878, "hk_video_wb"),     # video mode start: the chosen white balance, not auto
     (0x12f2a, 0x12874, "hk_upgrade_save"), # after an SD update: keep the settings (stock resets them)
     (0x1b2e4, 0x11d48, "hk_defaults"),     # Setup > Default setting: + our defaults
     (0x1280e, 0x11d48, "hk_defaults"),     # first boot / damaged settings: + our defaults
@@ -86,7 +88,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/remote.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

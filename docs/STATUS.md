@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v37)
+## Ours today (v38)
 
 | Area | State |
 |---|---|
@@ -38,6 +38,7 @@ nothing to add.
 | Live view corners | one 18-px margin for the visible glyph of every corner / edge icon (glyph insets from the pack, `pent_t.extra`), the time pill and the badges |
 | Live date / time | follows the date stamp setting of the mode: hidden when Off, date only for photo "Date" |
 | IR remote | 3-bit code on GPIO 0x27/0x2E/0x38, actions in 0x1C439; a remote key now counts as activity (screen saver / auto off, wakes the screen), Play = OK in the menus |
+| Motion = activity | `features/motion.c`: live picture reduced every 250 ms to a 16x10 grid (inner area), gain-normalised, against a slowly following reference; >= 2 blocks changed by > 10 = activity (idle time 0, dark screen woken via 0x16A426). Tools > Motion keeps awake: On / Off / Show (readout). Tested: `mod/test_motion.py` |
 | Screen saver / auto off | held while recording or playing a video, on HDMI, with a frozen picture or during calibration (`hk_idle`, 0x109DC) |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |
 | Menu | our own engine and table (`mod/src/menu.c`): tabs mode page / Tools / Setup, reorder, rename, add items; stock items still run the stock code behind them |

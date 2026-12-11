@@ -71,6 +71,7 @@ static const char *const v_osd[]   = {"Hi-res", "Stock", "Hidden"};
 static const char *const v_onoff[] = {"On", "Off"};
 static const char *const v_scale[] = {"Bar", "Off", "Measure"};
 static const char *const v_calref[] = {"1 mm", "2 mm", "5 mm", "10 mm"};
+static const char *const v_motion[] = {"On", "Off", "Show"};
 
 /* the firmware settings (string id of the item -> its functions, from 0x1B169) */
 static const char *const en_photo_res[] = {
@@ -111,6 +112,7 @@ static const item_t tools[] = {
     M(CFG_FREEZE,  0x544C0004, "Hold DOWN: freeze", v_onoff),
     M(CFG_SCALE,   0x544C0005, "Scale",           v_scale),
     MA(CFG_CALREF, 0x544C0006, "Calibrate scale", v_calref, scale_calibrate),
+    M(CFG_MOTION,  0x544C0009, "Motion keeps awake", v_motion),
 };
 static const item_t setup[] = { S(107, 0x14d52c), F(108, 0x14cd2c, st_auto_off), F(109, 0x14c52c, st_saver),
                                 S(110, 0x14ad2c), F(111, 0x149d2c, st_light_freq), F(112, 0x544C0008, st_line),

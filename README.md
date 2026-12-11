@@ -59,6 +59,10 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 * **Status icons:** hi-res, stock or hidden.
 
 **Behaviour fixes:**
+* **Motion keeps it awake:** like a motion-detecting camera, the live picture is watched, and
+  something moving counts as using the microscope. The screen saver and auto power off then mean
+  "nothing moved and no button was pressed", and moving the board wakes a dark screen.
+  Changes in lighting and exposure, sensor grain and slow light changes are ignored.
 * The screen saver and auto power off no longer trigger while recording or playing a video, on
   HDMI, with a frozen picture or during calibration.
 * Fixed a lock-up where the buttons stopped working after leaving the menu.
@@ -108,7 +112,7 @@ power on. The update takes about a minute, then the device turns off.
 SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V.
 
 ```
-flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v37_full.bin
+flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v38_full.bin
 ```
 
 ## Build and test
@@ -126,6 +130,7 @@ emulator:
 | `mod/verify.py` | renders 16 menu screens through the real firmware drawing code |
 | `mod/test_system.py` | display path, keys, settings, scale, idle timer, update hook |
 | `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
+| `mod/test_motion.py` | motion detector: still, grain, exposure, slow light, moving board, hand |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 
@@ -136,7 +141,7 @@ emulator:
 | `mod/src/` | our code (see [`mod/README.md`](mod/README.md) to add a feature or a menu item) |
 | `mod/hooks.py`, `mod/inject.py`, `mod/make.py` | the hook list, the injector, the dev build |
 | `mod/assetpack.py`, `tools/*icons.py`, `tools/boot_screen.py` | icons, font and boot art |
-| `build.py` | release build from a stock dump (reproduces `firmware/FW_v37_full.bin`) |
+| `build.py` | release build from a stock dump (reproduces `firmware/FW_v38_full.bin`) |
 | `firmware/` | current build, SD update file, my stock dump |
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |

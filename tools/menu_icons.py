@@ -349,6 +349,14 @@ def g_lineassist(g):   # Line assist: the screen with one centred horizontal and
     g.line([(4, 16), (28, 16)])
 
 
+def g_motion(g):       # Lucide "move": four arrows from the centre
+    g.line([(16, 5), (16, 27)])
+    g.line([(5, 16), (27, 16)])
+    for a, b, c in (((12.5, 8.5), (16, 5), (19.5, 8.5)), ((12.5, 23.5), (16, 27), (19.5, 23.5)),
+                    ((8.5, 12.5), (5, 16), (8.5, 19.5)), ((23.5, 12.5), (27, 16), (23.5, 19.5))):
+        g.line([a, b, c])
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -357,7 +365,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

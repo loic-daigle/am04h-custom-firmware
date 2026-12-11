@@ -254,7 +254,8 @@ def main(path, out):
     u.mem_write(0x1941c0, struct.pack('<H', 0x103))
     def scan(adc, dt):
         tick(dt)
-        u.mem_write(KTAB, struct.pack('<H', adc << 4))
+        u.mem_write(0x1936ea, struct.pack('<H', adc))           # the scanner's held-key value
+        u.mem_write(KTAB, struct.pack('<H', 0x9000))             # ADC now on the battery channel
         n = len(sent)
         s.call(syms["hk_keyscan"] | 1)
         if len(sent) > n: s.call(syms["sys_menu_moved"] | 1)      # the menu handles the step

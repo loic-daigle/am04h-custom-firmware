@@ -106,7 +106,7 @@ power on. The update takes about a minute, then the device turns off.
 SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V.
 
 ```
-flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v35_full.bin
+flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v36_full.bin
 ```
 
 ## Build and test
@@ -134,7 +134,7 @@ emulator:
 | `mod/src/` | our code (see [`mod/README.md`](mod/README.md) to add a feature or a menu item) |
 | `mod/hooks.py`, `mod/inject.py`, `mod/make.py` | the hook list, the injector, the dev build |
 | `mod/assetpack.py`, `tools/*icons.py`, `tools/boot_screen.py` | icons, font and boot art |
-| `build.py` | release build from a stock dump (reproduces `firmware/FW_v35_full.bin`) |
+| `build.py` | release build from a stock dump (reproduces `firmware/FW_v36_full.bin`) |
 | `firmware/` | current build, SD update file, my stock dump |
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |

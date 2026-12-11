@@ -11,7 +11,7 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v35)
+## Ours today (v36)
 
 | Area | State |
 |---|---|
@@ -33,7 +33,7 @@ nothing to add.
 | Settings logic | our engine runs the firmware settings itself (`mod/src/menu.c`, table `setting_t`): video resolution, exposure (live preview, MODE restores), date stamps, photo size (honest labels: "16M (upscaled)"... "1920x1080 (sensor)"), burst, quality, sharpness, ISO, auto off, screen saver, light frequency (applied to the sensor), line assist. Same getters/setters as stock. Still stock: date/time editor, language, format, default, version, playback delete/protect |
 | White balance | new setting (Video and Photo pages): config byte 0x3E, applied live through 0x36AF1 and at video start (stock forced auto there, 0x17E12) |
 | Settings across updates | the stock updater marks the settings invalid after flashing (0x12F26); `hk_upgrade_save` keeps them valid (works from the update after v33) |
-| Menu keys | hold UP/DOWN in any menu, option list or the date editor: repeat after 0.4 s (every 150 ms), faster from 1.5 s (70 ms) and 2.5 s (40 ms, long lists jump 3); stops at the ends while held; paced by the redraw (`hk_keyscan`, 0x109E0); no extra step on release |
+| Menu keys | hold UP/DOWN in any menu, option list or the date editor: repeat after 0.4 s (every 150 ms), faster from 1.5 s (70 ms) and 2.5 s (40 ms, long lists jump 3); stops at the ends while held; paced by the redraw (`hk_keyscan`, 0x109E0; reads the held key from the scanner state 0x1936EA, since the ADC result is shared with the battery channel); no extra step on release |
 | Version page | "Custom firmware vNN" and the stock version below |
 | Screen saver / auto off | held while recording or playing a video, on HDMI, with a frozen picture or during calibration (`hk_idle`, 0x109DC) |
 | Defaults | "Default setting" and first boot: firmware factory values + ours (`mod/src/defaults.c`: 60 Hz, no date stamps, high photo quality) |

@@ -153,7 +153,10 @@ static void wrap_keys(void)
  * hold are swallowed (no extra step on release). */
 #define fw_keyscan ((void (*)(void))0xf7e9)
 #define fw_key_of  ((uint32_t (*)(uint32_t))0xf755)   /* ADC value -> key index (7 = none) */
-#define KEY_ADC    (*(volatile uint16_t *)KTAB)
+/* The ADC result at KTAB is shared: the scanner alternates the key and battery channels, so
+ * right after a scan it often holds the battery voltage. The scanner keeps the value of the key
+ * being held in [0x1936EA] (0 when none; cleared for one scan when its own 40-scan repeat fires). */
+#define HELD_ADC   (*(volatile uint16_t *)0x1936ea)
 #define APP_STATE  (*(volatile uint16_t *)0x1941c0)
 enum { K_DOWN = 4, K_UP = 5 };
 static uint32_t rep_next, rep_t0, rep_up_t, rep_post_t;
@@ -181,7 +184,7 @@ void sys_menu_moved(void)
 void hk_keyscan(void)
 {
     fw_keyscan();
-    uint32_t v = (uint32_t)KEY_ADC >> 4, now = fw_ticks();
+    uint32_t v = HELD_ADC, now = fw_ticks();
 #ifdef MENU_TIMING
     tm_scans++;
     if (now - tm_t >= 1000) { tm_scan_hz = tm_scans; tm_rep_hz = tm_reps; tm_scans = tm_reps = 0; tm_t = now; }
@@ -192,8 +195,7 @@ void hk_keyscan(void)
         if (i == K_UP || i == K_DOWN) k = (int)i;
     }
     if (k < 0) {                                   /* nothing held (or not in a menu) */
-        if (rep_key >= 0 && !rep_fired) rep_key = -1;
-        if (rep_fired && now - rep_up_t > 150) rep_key = -1, rep_fired = 0;  /* release seen by now */
+        if (rep_key >= 0 && now - rep_up_t > 150) rep_key = -1, rep_fired = 0;  /* gone for good */
         return;
     }
     rep_up_t = now;

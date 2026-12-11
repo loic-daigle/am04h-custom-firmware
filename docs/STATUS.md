@@ -11,7 +11,10 @@ the code image and hooked at chosen call sites (`mod/hooks.py`). Every hook fall
 behaviour when it does not know what to do, so the device keeps working even where our code has
 nothing to add.
 
-## Ours today (v38)
+## Ours today (v1.0)
+
+Public versions start at v1.0; the development builds before it were v26–v38 (v1.0 = build 38).
+
 
 | Area | State |
 |---|---|

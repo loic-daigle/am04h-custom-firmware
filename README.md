@@ -112,7 +112,7 @@ power on. The update takes about a minute, then the device turns off.
 SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V.
 
 ```
-flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_v38_full.bin
+flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_full.bin
 ```
 
 ## Build and test
@@ -125,10 +125,12 @@ python build.py firmware/stock_dump.bin              # -> out/FW_full.bin, out/g
 **GitHub Actions** (`.github/workflows/firmware.yml`) runs the same build and every check below on
 each push and pull request, and attaches the firmware to the run (Actions → run → Artifacts).
 
-To publish a release, either push a tag:
+Public versions start at **v1.0** (v1.1, v1.2… for updates, v2.0 for big changes); the
+development builds before the first release were numbered v26–v38. To publish a release, either
+push a tag:
 
 ```
-git tag v39 && git push origin v39
+git tag v1.0 && git push origin v1.0
 ```
 
 or open **Actions → Firmware → Run workflow** and type the version. The version goes into the
@@ -154,8 +156,8 @@ emulator:
 | `mod/src/` | our code (see [`mod/README.md`](mod/README.md) to add a feature or a menu item) |
 | `mod/hooks.py`, `mod/inject.py`, `mod/make.py` | the hook list, the injector, the dev build |
 | `mod/assetpack.py`, `tools/*icons.py`, `tools/boot_screen.py` | icons, font and boot art |
-| `build.py` | release build from a stock dump (reproduces `firmware/FW_v38_full.bin`) |
-| `firmware/` | current build, SD update file, my stock dump |
+| `build.py` | release build from a stock dump (reproduces `firmware/FW_full.bin`) |
+| `firmware/` | current build (`FW_full.bin`, `gp_cardvr_upgrade.bin`), my stock dump |
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |
 | `docs/dead_code.md`, `tools/deadcode/` | proof that the second cave is dead code |

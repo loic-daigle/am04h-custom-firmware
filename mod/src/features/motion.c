@@ -22,8 +22,6 @@
 #define THRESH 10                 /* block brightness change (0..255) that counts */
 #define MIN_BLOCKS 2              /* blocks that must change at once */
 
-#define IDLE       (*(volatile uint32_t *)0x1936dc)   /* screen saver / auto off time */
-#define KEYS_SEEN  (*(volatile uint16_t *)0x16a426)   /* > 2: the idle task wakes a dark screen */
 #define RECORDING  (*(volatile uint8_t *)0x16a3a8)
 
 static int16_t ref[GX * GY];      /* reference: block / grid average, x1024 */
@@ -73,8 +71,7 @@ static void frame(uint16_t *fb, int state)
         }
         changed = (uint8_t)(n > 255 ? 255 : n);
         if (n >= MIN_BLOCKS) {                      /* motion: activity, like a button */
-            IDLE = 0;
-            KEYS_SEEN = 3;
+            idle_activity(IDLE_WAKE_TASK);
             last_motion_t = now;
             for (int k = 0; k < GX * GY; k++) ref[k] = cur[k];
         } else if (!have_ref) {

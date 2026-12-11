@@ -7,17 +7,14 @@
  *  - In the menus, Play acts as OK (the camera button still does too). */
 #include "mod.h"
 
-#define IDLE       (*(volatile uint32_t *)0x1936dc)
 #define APP_STATE  (*(volatile uint16_t *)0x1941c0)
 #define fw_log     ((int (*)(const char *, uint32_t))0x266dd)
-#define fw_lcd     ((void (*)(uint32_t))0xf719)
 #define fw_play    ((uint32_t (*)(uint32_t))0x103bd)
 #define fw_ok      ((uint32_t (*)(uint32_t))0x1035d)
 
 int hk_remote_log(const char *fmt, uint32_t code)
 {
-    IDLE = 0;                   /* like a front button (0xF7BC) */
-    fw_lcd(1);
+    idle_activity(IDLE_WAKE_NOW);                 /* like a front button (0xF7BC) */
     return fw_log(fmt, code);
 }
 

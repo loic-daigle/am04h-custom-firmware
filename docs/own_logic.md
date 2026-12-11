@@ -16,7 +16,7 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
 | # | Area | Stock code | What owning it gives | Risk / test |
 |---|---|---|---|---|
 | 1 | Battery level | `0xF4E8`, every few s | percentage, smoother level, a correct "low" | low; PC-testable logic, needs one discharge log from the device to calibrate |
-| 2 | Idle: screen saver / auto off | `0xFBF0` | one place for the rules (today: stock timers + our `hk_idle` holds) | low; PC-testable |
+| 2 | Idle: screen saver / auto off (**done**) | `0xFBF0` | one place for the rules (today: stock timers + our `hk_idle` holds) | low; PC-testable |
 | 3 | Live-view keys | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
 | 4 | Remaining stock menu items | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
 | 5 | HDMI plug / unplug | GPIO 28 (`0x10769`) → messages 0x13000000 / 0x14000000, init `0x6F98`, uninit `0x6F04` | needed for native 720p HDMI (docs/video_outputs.md) | high; TV only |
@@ -50,8 +50,9 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
   ("Turn off Backlight"); auto off goes through `0x13634`.
 * Ours today: `hk_idle` (`0x109DC`) holds the counter while recording, playing, on HDMI, frozen,
   calibrating, and motion / remote keys reset it.
-* Plan: keep the stock timers, move the "what counts as activity" list fully into one file
-  (`features/idle.c`), so a new rule is one line. Small gain; do it when the next rule is needed.
+* **Done:** the stock timers stay; every rule is in `features/idle.c`: a `holds` table (recording,
+  HDMI, a feature asking to stay awake) and `idle_activity()` for events (motion, remote key).
+  The last rule that held the timer is in `dbg_idle_why` (1 + its index).
 
 ## 3. Keys (`KTAB`)
 

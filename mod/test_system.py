@@ -252,6 +252,13 @@ def main(path, out):
     check(idle() == 0, "a feature asked to stay awake (frozen picture, calibration)")
     tick(2500)
     check(idle() == 5000, "2 s later without a new request: counting again")
+    why = lambda: u.mem_read(syms["dbg_idle_why"], 1)[0]
+    idle(rec=1); w1 = why(); idle(disp=3); w2 = why()
+    check((w1, w2) == (1, 2), f"the readout names the rule that held it (recording {w1}, HDMI {w2})")
+    u.mem_write(0x1936dc, struct.pack('<I', 5000)); u.mem_write(0x16a426, b"\0\0")
+    s.call(syms["idle_activity"] | 1, 1)
+    check(struct.unpack('<I', bytes(u.mem_read(0x1936dc, 4)))[0] == 0 and u.mem_read(0x16a426, 1)[0] == 3,
+          "activity (motion): idle time 0, the idle task asked to wake the screen")
     u.mem_write(0x169d48, b"\x01"); u.mem_write(0x16a3a8, b"\x00")
 
     # hold UP in a menu: fast repeat through the stock handler, no extra step on release

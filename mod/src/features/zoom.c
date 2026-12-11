@@ -32,6 +32,7 @@ int zoom_x1000(void) { return levels[level]; }
 static volatile int have_job;
 static volatile uint32_t job_ch, job_fx, job_fy, job_ow, job_oh;
 static int applied;
+static uint32_t last_prog_z;                  /* level last made effective (restart) */
 static uint32_t base_sx, base_sy;
 #define fw_sx ((uint32_t (*)(uint32_t, uint32_t))0x54af9)   /* x start, whole pixels */
 #define fw_sy ((uint32_t (*)(uint32_t, uint32_t))0x54b15)
@@ -51,8 +52,23 @@ uint32_t hk_scale_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, u
         job_ch = ch; job_fx = fx; job_fy = fy; job_ow = out_w; job_oh = out_h;
         have_job = 1;
         applied = 0;                             /* the firmware wrote its own values */
+        last_prog_z = 1000;
     }
     return r;
+}
+
+/* The preview job runs in the scaler's continuous mode (bits 30-31 of +0x00 = 2, 0x550A5), fed
+ * by the sensor. Its parameters may only be taken when that mode is switched on, so after a
+ * change of level we switch it off and on again (experiment: a one-frame glitch at most). */
+static void restart(uint32_t z)
+{
+    if (z == last_prog_z) return;
+    last_prog_z = z;
+    volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
+    uint32_t v = r[0], mode = v & 0xc0000000u;
+    if (!mode) return;
+    r[0] = v & ~0xc0000000u;
+    r[0] = v;
 }
 
 /* program the preview job's steps and window for level z (1000 = the firmware's values) */
@@ -68,6 +84,7 @@ static void program(uint32_t z)
         fw_sx(job_ch, base_sx);
         fw_sy(job_ch, base_sy);
         applied = 0;
+        restart(z);
         return;
     }
     uint32_t zx = job_fx * 1000 / z, zy = job_fy * 1000 / z;   /* steps < 0x40000: fits */
@@ -77,6 +94,7 @@ static void program(uint32_t z)
     fw_sx(job_ch, span_x < full_x ? (full_x - span_x) / 2 >> 16 : 0);
     fw_sy(job_ch, span_y < full_y ? (full_y - span_y) / 2 >> 16 : 0);
     applied = 1;
+    restart(z);
 }
 
 /* key action (features/keymap.c: short UP / DOWN in the live view): arg +1 in, -1 out */
@@ -101,11 +119,19 @@ static void frame(uint16_t *fb, int state)
     /* level: always while zoomed (small), bigger for 1.5 s after a change */
     int z = levels[level];
     if ((z == 1000 && (int32_t)(shown_until - sys_ticks()) <= 0) || !font_ok()) return;
-    char s[32], *q = fmt_u(s, (uint32_t)z / 1000);
+    char s[64], *q = fmt_u(s, (uint32_t)z / 1000);
     *q++ = '.';
     q = fmt_u(q, (uint32_t)(z % 1000 + 50) / 100 % 10);
     *q++ = 'x';
     if (z != 1000 && !have_job) q = fmt_s(q, " ?");   /* the preview job was not seen */
+    if (z != 1000 && have_job) {                      /* test builds: what the scaler holds */
+        volatile uint32_t *r = (volatile uint32_t *)(job_ch ? 0xd1400000u : 0xd1300000u);
+        q = fmt_s(q, " c"); q = fmt_u(q, job_ch);
+        q = fmt_s(q, " m"); q = fmt_u(q, r[0] >> 30);
+        q = fmt_s(q, " s"); q = fmt_u(q, r[0x10 / 4] * 1000 >> 16);
+        q = fmt_s(q, " x"); q = fmt_u(q, r[0x18 / 4] >> 16);
+        q = fmt_s(q, " o"); q = fmt_u(q, (r[0x08 / 4] & 0x1fff) + 1);
+    }
     *q = 0;
     int asc = font_ascent(), h = asc * 2, w = g_text_width(s) + asc * 2;
     int x = (FB_W - w) / 2, y = 66;

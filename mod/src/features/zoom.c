@@ -21,6 +21,7 @@
 #define fw_sy      ((uint32_t (*)(uint32_t, uint32_t))0x54b15)
 #define fw_display ((void (*)(uint32_t, uint32_t))0x8c89)   /* post to the display task */
 
+#define ZOOM_SUSPENDED 1
 static const uint16_t levels[] = {1000, 1875, 2500, 3000, 4000};
 #define NLEV ((int)(sizeof levels / sizeof levels[0]))
 static volatile int level;                    /* index in levels */
@@ -71,7 +72,9 @@ static void resetup(void)
 /* key action (features/keymap.c: short UP / DOWN in the live view): arg +1 in, -1 out */
 int zoom_step(int arg)
 {
-    if (cfg_get(CFG_ZOOM) == 1 || RECORDING) return 0;
+    /* SUSPENDED: re-running the preview set-up while the preview runs froze the device (v1.0
+     * test, 2026-12-11). Until the safe way is found, UP / DOWN keep their stock actions. */
+    if (ZOOM_SUSPENDED || cfg_get(CFG_ZOOM) == 1 || RECORDING) return 0;
     int l = level + arg;
     level = l < 0 ? 0 : l >= NLEV ? NLEV - 1 : l;
     shown_until = sys_ticks() + 1500;
@@ -86,7 +89,7 @@ static void frame(uint16_t *fb, int state)
     if (!live) return;
     /* setting turned Off, recording stopped...: bring the preview to the level wanted */
     static uint32_t last_t;
-    if (wanted() != set_level && sys_ticks() - last_t > 1000) { last_t = sys_ticks(); resetup(); }
+    if (!ZOOM_SUSPENDED && wanted() != set_level && sys_ticks() - last_t > 1000) { last_t = sys_ticks(); resetup(); }
     /* level: always while zoomed (small), bigger for 1.5 s after a change */
     int z = levels[level];
     if ((z == 1000 && (int32_t)(shown_until - sys_ticks()) <= 0) || !font_ok()) return;

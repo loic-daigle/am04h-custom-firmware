@@ -22,16 +22,36 @@ the panel (not on HDMI).
 
 ## HDMI
 
-HDMI is 720p only (`0x36EF8`, "test HDMI 720p"). The 1024×600 display frame, with the camera
-picture already reduced and our UI on it, goes through a second scaling engine (`0x5CAC` →
-`0x2D4D4(4, 1024, 600, …)`, queue `0x169E44`, frames `0x138000` B) up to 1280×720.
+HDMI timing is always 720p (`0x36EF8`, "test HDMI 720p"). Display type `*0x169D48`: 1 panel,
+3 HDMI (`0x5D00` returns it).
 
-* **Quality:** 1920 → 1024 → 1280, so the TV gets 1024 columns of detail, enlarged. The
-  digital zoom helps here too: at 1.9×, the 1024 columns are real sensor pixels.
-* **Native 720p** would mean the preview scaler writing 1280×720 frames for HDMI (bigger pool
-  buffers: 1.8 MB instead of 1.2 MB each), the second engine bypassed, and every overlay (status
-  icons, crosshair, scale, menus) drawn at a second frame size. That is about +25 % horizontal
-  detail, for a large change in the display pipeline that can only be tested on a TV. Not done.
+Path today (HDMI init `0x6F98`):
+1. The display task sets up the preview at **1024×600** whether the output is the panel or HDMI
+   (`0x88D8`, `0x8EDA`, `0x9092`: width / height 0x400 / 0x258 forced for type 1 and 3), and our
+   UI and the stock UI draw on those frames (`FB_W` / `FB_H` in `sdk.h`).
+2. `0x71B4` takes each finished 1024×600 frame (queue `0x169E44`) and copies it with the 2D engine
+   at `0xC0240000` (`0x5CAC` → `0x2D4D4(4, 1024, 600, src)`: +0 source, +4 destination,
+   +8 / +0xC size, +0x10 mode, +0x14 start) into an HDMI frame (pool of 5 × 0x138400 B,
+   0x619400 B allocated, `0x169D48`+0xA4).
+3. The scan-out controller (`0xD0500000`) reads that 1024×600 frame and **scales it to 1280×720
+   itself**: `0x36FC8(6, 0)` → `0x36C80(5, 1024, 600)` (source size, `0xD050036C`) and
+   `0x2C180(1024, 600, 0)` → `0x2B7E0`: 16.16 ratios in `0xD05002F8`, enable `0xD05002FC`.
+
+The stock code already has a **native 1280×720 case** in the same function (`0x37044`, display
+type 5): `0x36C80(5, 1280, 720)` and `0x2C190` (scaler off), with HDMI audio set up.
+
+**Native 720p** therefore needs, in HDMI mode only:
+* the preview at 1280×720 (the three places in step 1) and display frames of 0x1C2000 B
+  (`0x5C8C` returns 0x130000 for HDMI today);
+* the HDMI frame pool at 5 × 0x1C2000 B (about +3 MB) and the copy in step 2 at 1280×720;
+* the scan-out set up like the type-5 case (source 1280×720, scaler off);
+* every drawing (stock UI images, our OSD, menus, scale bar, crosshair, zoom, motion) on a
+  1280×720 frame: `FB_W` / `FB_H` become variables, and positions scale from 1024×600.
+
+Gain: about +25 % horizontal and +20 % vertical detail on the TV, and round circles.
+Risk: RAM (the free heap with the bigger pools is unknown until measured on the device) and a
+change in every drawing path; it can only be checked on a TV. A setting (default Off) keeps the
+stock path available: with a black TV, unplugging HDMI brings the panel back to turn it off.
 
 ## PC camera (UVC)
 

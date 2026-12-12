@@ -46,13 +46,14 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 17, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 18, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
     hw = {"latched": (rd(0x10), rd(0x14), rd(0x18), rd(0x1c)), "reset": False, "prev0": rd(0)}
     hw["outside"] = []
     hw["over"] = []
+    hw["f34"] = []
     def on_write(uc, access, addr, size, value, ud):    # the simulated hardware
         if SC + 0x10 <= addr <= SC + 0x1c:                 # window inside the picture after each write?
             r = {o: struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24)}
@@ -70,6 +71,8 @@ def run(kind):
         if rising and (kind == "A" or (kind == "B" and hw["reset"])):
             hw["latched"] = tuple(struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x10, 0x14, 0x18, 0x1c))
             hw["reset"] = False
+            f34 = struct.unpack('<I', bytes(uc.mem_read(SC + 0x34, 4)))[0]
+            hw["f34"].append((hw["latched"][0], f34))
             if min(hw["latched"][:2]) < 0x8000:            # more than 2x enlargement: lag / broken on the device
                 hw["over"].append(tuple(hex(v) for v in hw["latched"][:2]))
     u.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=SC, end=SC + 0x24)
@@ -90,7 +93,7 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 17)
+    def zway(): return s.call(syms["cfg_get"] | 1, 18)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
@@ -99,6 +102,7 @@ def zoom(s, syms): return s.call(syms["zoom_x1000"] | 1)
 
 lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
 base = hw["latched"]
+fw34 = struct.unpack('<I', bytes(u.mem_read(SC + 0x34, 4)))[0]     # after the firmware's set-up
 check(cb != 0x8569 and cb & 1, f"our interrupt is in front of the firmware's ({cb:#x})")
 frames(3)
 check(lv.orig_seen[-3:] == [0x10] * 3, f"every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
@@ -125,6 +129,10 @@ for _ in range(5): lv.key(4)
 frames(3)
 check(hw["latched"] == base and zoom(s, syms) == 1000, "DOWN to 1x: the firmware's values")
 lv.key(5); frames(2); lv.key(5); frames(2); lv.key(5); frames(2); lv.key(4); frames(2); lv.key(4); frames(2); lv.key(4); frames(2)
+bad = [(hex(st), hex(f)) for st, f in hw["f34"] if f != (fw34 if st > 0x10000 else 0)]
+check(fw34 != 0 and any(st > 0x10000 for st, f in hw["f34"]) and any(st <= 0x10000 for st, f in hw["f34"]),
+      f"the firmware's set-up turns the downscale filter on at 1x (+0x34 = {fw34:#x}); both kinds of step seen")
+check(bad == [], f"the filter is always what the firmware's set-up uses for that step: off at 1.0 or below ({bad[:2]})")
 check(hw["over"] == [], f"the scaler is never asked for more than 2x enlargement ({hw['over'][:1]})")
 check(hw["outside"] == [], f"in and out, the window never leaves the sensor picture, even between two writes ({hw['outside'][:1]})")
 

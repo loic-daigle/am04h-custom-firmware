@@ -43,6 +43,7 @@ int zoom_x1000(void) { return way_ok() ? levels[level] : 1000; }
 
 /* ------------------------------------------------------------------ the preview job */
 static volatile uint32_t job_ch = 0xff, b_fx, b_fy, b_ow, b_oh;
+static volatile uint32_t b_34;                 /* the firmware's filter setting (+0x34) at 1x */
 typedef void (*isr_t)(uint32_t);
 static isr_t orig_cb[2];
 static volatile uint32_t cur_z = 1000;        /* level the scaler runs */
@@ -86,6 +87,11 @@ static void apply(uint32_t z, uint32_t way)
     else                  { r[0x10 / 4] = zx; r[0x18 / 4] = sx; }
     if (zy > r[0x14 / 4]) { r[0x1c / 4] = sy; r[0x14 / 4] = zy; }
     else                  { r[0x14 / 4] = zy; r[0x1c / 4] = sy; }
+    /* the horizontal downscale filter: the firmware's set-up (0x8A06 / 0x8B1A) turns it on only
+     * for an x step above 1.0 (0x5500C); at 1.0 or below the register stays 0 from the reset.
+     * Do the same (with the filter left on while enlarging, the picture broke into black lines
+     * after a few zooms on the device) */
+    r[0x34 / 4] = zx > 0x10000 ? b_34 : 0;
     r[0] |= 1;                                   /* run */
 }
 
@@ -97,6 +103,7 @@ static void boundary(uint32_t ch)
 {
     isr_count++;
     if (ch == job_ch && req_z != cur_z && req_way) {
+        if (cur_z == 1000) b_34 = SCR(ch)[0x34 / 4];   /* still the firmware's own values */
         apply(req_z, req_way);
         cur_z = req_z;
         applied_t = sys_ticks();
@@ -124,6 +131,7 @@ void zoom_watchdog(void)
         volatile uint32_t *r = SCR(job_ch);
         r[0] &= ~1u;
         r[0x10 / 4] = b_fx; r[0x14 / 4] = b_fy; r[0x18 / 4] = 0; r[0x1c / 4] = 0;
+        r[0x34 / 4] = b_34;
         r[0] |= 1;
         cur_z = req_z = 1000;
         applied_t = 0;

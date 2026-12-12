@@ -100,5 +100,28 @@ check(r == 0x55 and started == [1] and steps == ["phy reset", "phy on"], f"reset
 r, started, steps = start_case(None)
 check(r == 0xffffffff and not started and len(steps) == 6, f"reset never finishes: 3 recoveries, then 'start failed' (handled by the firmware), no endless wait ({r:#x})")
 
+# after a session (hk_usb_end ran), the next start resets the PHY first, once
+lv, u, s, syms, wd = fresh()
+try:
+    u.mem_map(0xd1100000, 0x1000)
+except Exception:
+    pass
+steps = []
+for a in (0x12464, 0x471bc, 0x1d8, 0x46454): s.stub(a, lambda uc: 0)
+s.stub(0x57d70, lambda uc: steps.append("start") or 0x55)
+s.stub(0xffec, lambda uc: steps.append("phy reset") or 0)
+s.stub(0x22b44, lambda uc: steps.append("phy on") or 0)
+def clear_reset(uc, acc, a, sz, v, d):
+    cur = struct.unpack('<I', bytes(uc.mem_read(USBC, 4)))[0]
+    if cur & 0x40000: uc.mem_write(USBC, struct.pack('<I', cur & ~0x40000))
+u.hook_add(UC_HOOK_MEM_READ, clear_reset, begin=USBC, end=USBC + 3)
+s.call(syms["hk_usb_start"] | 1)
+check(steps == ["start"], f"first connection after power-on: as stock, no extra PHY reset ({steps})")
+s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
+steps.clear(); s.call(syms["hk_usb_start"] | 1)
+check(steps == ["phy reset", "phy on", "start"], f"replug after a session: the firmware's PHY recovery first ({steps})")
+steps.clear(); s.call(syms["hk_usb_start"] | 1)
+check(steps == ["start"], f"...only once per session ({steps})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

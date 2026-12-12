@@ -96,3 +96,18 @@ uint32_t hk_usb_end(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     usb_default_events();                        /* features/usbfix.c */
     return fw_usb_end(a0, a1, a2, a3);
 }
+
+/* (features/usbfix.c explains this one: SD card mode, then replug) */
+/* 0x133F8: a free frame for the USB screen */
+#define fw_take_frame ((uint32_t (*)(uint32_t))0x6c91)
+#define fw_sleep ((uint32_t (*)(uint32_t))0x48291)
+#define POOL_FRAME0 0x1800000u                /* the pool's first frame (fixed at boot) */
+uint32_t hk_usb_frame(uint32_t pool)
+{
+    for (int i = 0; i < 2000; i++) {
+        uint32_t f = fw_take_frame(pool);
+        if (f) return f;
+        fw_sleep(1);
+    }
+    return POOL_FRAME0;                          /* never 0 */
+}

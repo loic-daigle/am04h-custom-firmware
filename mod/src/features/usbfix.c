@@ -25,7 +25,14 @@
  *    0x2247C: PHY reset 0xFFEC, 10 ms, PHY on 0x22B44, 10 ms) but it only runs after that wait.
  *    So the reset is tried here first with a time limit, and the recovery run when it does not
  *    finish; after 3 tries the set-up is told the start failed ("drv_l1_usbd_init failed!",
- *    which it handles: no USB this time, no freeze). */
+ *    which it handles: no USB this time, no freeze).
+ *  - That was not enough: the controller started, Windows saw an "unknown device" and the whole
+ *    device froze, even the key-scan task (diagnostics build: no readout). The USB driver waits on
+ *    controller status bits without a limit, much of it in the USB interrupt (0x568B0, 0x57184,
+ *    0x56E90...): transfers that never complete spin there forever. The controller's own reset
+ *    does not touch the PHY, and only the firmware's recovery (0xFFEC / 0x22B44) does. So after a
+ *    session, the next start always runs that recovery first; a first connection after power-on
+ *    is unchanged. */
 #include "mod.h"
 
 #define fw_set_cb ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x3e941)
@@ -46,22 +53,10 @@ uint32_t hk_uvc_set_events(uint32_t idx, uint32_t fn, uint32_t a2, uint32_t a3)
     return fw_set_cb(idx, fn, a2, a3);
 }
 
-/* the USB session is over: the default bus-event handler again */
-void usb_default_events(void) { fw_set_cb(4, DEFAULT_EVENTS, 0, 0); }
-
-/* 0x133F8: a free frame for the USB screen */
-#define fw_take_frame ((uint32_t (*)(uint32_t))0x6c91)
-#define fw_sleep ((uint32_t (*)(uint32_t))0x48291)
-#define POOL_FRAME0 0x1800000u                /* the pool's first frame (fixed at boot) */
-uint32_t hk_usb_frame(uint32_t pool)
-{
-    for (int i = 0; i < 2000; i++) {
-        uint32_t f = fw_take_frame(pool);
-        if (f) return f;
-        fw_sleep(1);
-    }
-    return POOL_FRAME0;                          /* never 0 */
-}
+/* the USB session is over: the default bus-event handler again, and the next start resets the
+ * PHY first */
+static uint8_t used;
+void usb_default_events(void) { fw_set_cb(4, DEFAULT_EVENTS, 0, 0); used = 1; }
 
 /* 0x223DC: start the USB controller, never waiting forever */
 #define USBC (*(volatile uint32_t *)0xd1100080)
@@ -70,6 +65,7 @@ uint32_t hk_usb_frame(uint32_t pool)
 #define fw_phy_reset ((void (*)(void))0xffed)
 #define fw_phy_on ((void (*)(void))0x22b45)
 #define fw_msleep ((void (*)(uint32_t))0x46455)
+__attribute__((noinline)) static void recover(void) { fw_phy_reset(); fw_msleep(10); fw_phy_on(); fw_msleep(10); }  /* 0x2247C */
 static int reset_finishes(void)
 {
     USBC |= USBC_RESET;
@@ -82,13 +78,14 @@ static int reset_finishes(void)
 uint32_t hk_usb_start(void)
 {
     PROBE(1);
+    if (used) { used = 0; recover(); }           /* after a session: reset the PHY first */
     for (int tries = 0; tries < 3; tries++) {
         if (reset_finishes()) {
             uint32_t r = fw_l1_start();
             PROBE(2);
             return r;
         }
-        fw_phy_reset(); fw_msleep(10); fw_phy_on(); fw_msleep(10);   /* the firmware's own recovery */
+        recover();                               /* the firmware's own recovery */
     }
     PROBE(3);
     return 0xffffffffu;                                              /* start failed */

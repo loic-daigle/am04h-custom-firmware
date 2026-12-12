@@ -105,7 +105,22 @@ s.call(syms["hk_reclog"] | 1, 0xa4fbc, 0, 0, 0)          # another message: not 
 check(rec() == "Record log: 1 11", f"recorder messages logged, newest first; other prints ignored ({rec()!r})")
 for fmt in (0xa4f18, 0xa5034, 0xa4ea4, 0xa5164):
     s.call(syms["hk_reclog"] | 1, fmt, 0, 0, 0)
-check(rec() == "Record log: 16 7 13 8", f"only the last four kept ({rec()!r})")
+check(rec() == "Record log: 16 70 13 8", f"only the last four kept; record fail with no encoder step known is 70 ({rec()!r})")
+
+# "Record fail": which step of video_encode_start (0x9C54) failed is stored as 70 + step
+s.stub(0x91b4, lambda uc: 0)
+s.stub(0x9328, lambda uc: 0xfffffffb)                     # packer send fails...
+s.call(syms["hk_enc1"] | 1, 0, 0, 0); s.call(syms["hk_enc2"] | 1, 0, 0, 0)
+r = s.call(syms["hk_enc3"] | 1, 0, 0, 0)
+check(r == 0xfffffffb, "the wrapped step's own result is passed back unchanged")
+s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
+check(rec().startswith("Record log: 73 "), f"...on the main file: 73 ({rec()!r})")
+s.stub(0x9328, lambda uc: 0)
+s.stub(0x936c, lambda uc: 0xffffffff)
+s.call(syms["hk_reclog"] | 1, 0x82e80, 0, 0, 0)           # "[%s] OSMbox ack Fail!!!"
+s.call(syms["hk_enc1"] | 1, 0, 0, 0); s.call(syms["hk_enc3"] | 1, 0, 0, 0); s.call(syms["hk_enc5"] | 1, 0, 0, 0)
+s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
+check(rec().startswith("Record log: 75 17 73"), f"a new attempt starts clean; encoder mailbox ack failure (17), then 75 ({rec()!r})")
 
 if "--stock" in sys.argv:
     off = unplug()

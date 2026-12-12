@@ -67,18 +67,24 @@ char *off_info(char *p)
  *   1 stop  2 stop failed  3 file open failed  4 autodel unlock ack failed  5 record fail 1
  *   6 autodel unlock failed  7 record fail  8 no free space  9 encoder ack failed
  *   10 autodel lock ack failed  11 REC_STOP message  12 REC_RESTART message  13 too short
- *   14 autodel lock failed  15 avi packer stop failed  16 cyclic request failed */
+ *   14 autodel lock failed  15 avi packer stop failed  16 cyclic request failed
+ *   17 encoder mailbox ack failed  18 encoder queue post failed  19 encoder start returned fail
+ * "Record fail" (7) is stored as 70 + the step of video_encode_start (0x9C54) that failed:
+ *   71 packer setup (main)  72 packer setup (rear)  73 packer send (main)  74 packer send (rear)
+ *   75 encoder start  76 audio start   (70 = none of these: the failure came from elsewhere) */
 #define fw_log ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x266dd)
 static const uint32_t rec_msgs[] = {
     0xa4e0c, 0xa4df0, 0xa4dac, 0xa4e74, 0xa4e20, 0xa4e38, 0xa4ea4, 0xa4f18,
     0xa4f60, 0xa5138, 0xa5234, 0xa5214, 0xa5034, 0xa5100, 0xa5190, 0xa5164,
+    0x82e80, 0x82e6c, 0x82e9c,
 };
+extern uint8_t enc_step;                             /* features/encstep.c */
 uint32_t hk_reclog(uint32_t fmt, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     for (unsigned i = 0; i < sizeof rec_msgs / sizeof *rec_msgs; i++)
         if (fmt == rec_msgs[i]) {
             for (int k = CFG_RECLOG + 3; k > CFG_RECLOG; k--) cfg_set(k, cfg_get(k - 1));
-            cfg_set(CFG_RECLOG, (uint8_t)(i + 1));
+            cfg_set(CFG_RECLOG, (uint8_t)(i == 6 ? 70u + enc_step : i + 1u));
             break;
         }
     return fw_log(fmt, a1, a2, a3);

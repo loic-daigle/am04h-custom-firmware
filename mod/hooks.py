@@ -70,6 +70,16 @@ SYSTEM = [
     (0x1e7f4, 0x266dc, "hk_reclog"),
     (0x1e802, 0x266dc, "hk_reclog"),
     (0x1eab2, 0x266dc, "hk_reclog"),
+    (0x9cba, 0x91b4, "hk_enc1"),     # which step of video_encode_start failed (features/encstep.c)
+    (0x9cc8, 0x91b4, "hk_enc2"),
+    (0x9cd2, 0x9328, "hk_enc3"),
+    (0x9cfc, 0x9328, "hk_enc3"),
+    (0x9cdc, 0x9328, "hk_enc4"),
+    (0x9ce4, 0x936c, "hk_enc5"),
+    (0x9394, 0xe0b8, "hk_enc6"),
+    (0x9408, 0x266dc, "hk_reclog"),  # encoder start: mailbox ack / queue post / return failures
+    (0x9414, 0x266dc, "hk_reclog"),
+    (0x941c, 0x266dc, "hk_reclog"),
     (0x1eb1a, 0x266dc, "hk_reclog"),
     (0x1eb80, 0x266dc, "hk_reclog"),
     (0x1eb8a, 0x266dc, "hk_reclog"),
@@ -165,7 +175,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ BOARD = (G >> 1) << 11 | G << 5 | (G >> 2)
 X, Y = np.meshgrid(np.arange(1024, dtype=np.int64), np.arange(600, dtype=np.int64))
 
 
-def run(kind):
+def run(kind, zoom_setting=0):
     lv = Live(path)
     u, s, syms = lv.u, lv.s, lv.syms
     for b in (0xd1300000, 0xd1400000):
@@ -49,7 +49,7 @@ def run(kind):
     saves = []
     s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 19, 1)[0]) or 0)   # config to flash
     lv.saves = saves
-    lv.state(0x100); lv.cfg(11, 0)
+    lv.state(0x100); lv.cfg(11, zoom_setting)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
     hw = {"latched": (rd(0x10), rd(0x14), rd(0x18), rd(0x1c)), "reset": False, "prev0": rd(0)}
     hw["outside"] = []
@@ -184,6 +184,12 @@ frames(3); n = len(hw["f34"])
 for _ in range(40):
     frames(1); s.call(syms["zoom_watchdog"] | 1)
 check(zway() == 3 and zoom(s, syms) == 1000, "nothing more happens while frames keep coming at 1x")
+
+# Zoom off in Tools: the stock scaler path, no wrapper at all (recording trouble check)
+lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A", zoom_setting=1)
+check(cb < 0x70000 and cb != (syms["ps_isr0"] if "ps_isr0" in syms else 0), f"zoom off: the firmware's own interrupt handler, nothing of ours in front ({cb:#x})")
+frames(3); lv.key(5); frames(3)
+check(zoom(s, syms) == 1000 and rd(0x10) == hw["latched"][0], "zoom off: UP does not touch the scaler")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

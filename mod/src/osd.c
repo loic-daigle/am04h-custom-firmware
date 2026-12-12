@@ -260,7 +260,14 @@ void hk_dynosd(uint16_t *fb)
                        t->color == 0xFFFF || t->color == 0 ? C_TEXT : t->color, 1);
             continue;
         }
-        if (!img) continue;                         /* unknown: the stock pixels, 1:1 */
+        if (!img) continue;
+        const uint8_t *data;                        /* a stock icon we redrew (playback OK pill...) */
+        const pent_t *e = asset_t((uint32_t)img, T_ICONC, &data);
+        if (e) {
+            g_iconc(fb, e, data, place(x, w, e->w, FB_W), place(y, hh, e->h, FB_H), 16);
+            continue;
+        }
+        /* unknown: the stock pixels, 1:1 */
         for (int j = 0; j < hh; j++)
             for (int k = 0; k < w; k++) {
                 uint16_t v = img[j * w + k];

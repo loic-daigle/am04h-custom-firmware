@@ -69,7 +69,7 @@ static int preview_size(uint32_t w, uint32_t h) { return w == FB_W && (h == FB_H
 /* the set-up's step call (0x8A02 / 0x8B16): only learn the job, change nothing */
 uint32_t hk_ps_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, uint32_t out_h)
 {
-    if (preview_size(out_w, out_h) && fx && fy && ch < 2) {
+    if (cfg_get(CFG_ZOOM) != 1 && preview_size(out_w, out_h) && fx && fy && ch < 2) {
         job_ch = ch; b_fx = fx; b_fy = fy; b_ow = out_w; b_oh = out_h;
         cur_z = req_z = 1000;                    /* the firmware's own values */
     }
@@ -126,6 +126,7 @@ static void ps_isr1(uint32_t st) { if (orig_cb[1]) orig_cb[1](st); boundary(1); 
 /* the set-up's callback registration (0x8A70 / 0x8B60): put ours in front */
 uint32_t hk_ps_cb(uint32_t ch, uint32_t fn)
 {
+    if (cfg_get(CFG_ZOOM) == 1) return fw_setcb(ch, fn);   /* zoom off: the stock scaler path, untouched */
     if (ch == 0) { orig_cb[0] = (isr_t)fn; return fw_setcb(0, fn ? (uint32_t)ps_isr0 : 0); }
     if (ch == 1) { orig_cb[1] = (isr_t)fn; return fw_setcb(1, fn ? (uint32_t)ps_isr1 : 0); }
     return fw_setcb(ch, fn);

@@ -23,6 +23,18 @@
  * Photos and videos use other jobs: never touched. Not while recording. CFG_ZOOM: 0 on, 1 off. */
 #include "mod.h"
 
+#ifdef USB_PROBE
+/* the USB diagnostics build has no room for zoom: the hooks pass straight through */
+#define fw_steps ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))0x54abd)
+#define fw_setcb ((uint32_t (*)(uint32_t, uint32_t))0x54fc5)
+uint32_t hk_ps_steps(uint32_t ch, uint32_t fx, uint32_t ow, uint32_t fy, uint32_t oh) { return fw_steps(ch, fx, ow, fy, oh); }
+uint32_t hk_ps_cb(uint32_t ch, uint32_t fn) { return fw_setcb(ch, fn); }
+int zoom_x1000(void) { return 1000; }
+int zoom_step(int arg) { (void)arg; return 0; }
+void zoom_watchdog(void) {}
+const feature_t feat_zoom = { "zoom", 0, 0, 0 };
+#else
+
 #define APP_STATE  (*(volatile uint16_t *)0x1941c0)
 #define RECORDING  (*(volatile uint8_t *)0x16a3a8)
 #define fw_steps   ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))0x54abd)
@@ -204,3 +216,4 @@ static void frame(uint16_t *fb, int state)
 }
 
 const feature_t feat_zoom = { "zoom", 0, frame, 0 };
+#endif

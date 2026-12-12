@@ -81,9 +81,15 @@ static int reset_finishes(void)
 }
 uint32_t hk_usb_start(void)
 {
+    PROBE(1);
     for (int tries = 0; tries < 3; tries++) {
-        if (reset_finishes()) return fw_l1_start();
+        if (reset_finishes()) {
+            uint32_t r = fw_l1_start();
+            PROBE(2);
+            return r;
+        }
         fw_phy_reset(); fw_msleep(10); fw_phy_on(); fw_msleep(10);   /* the firmware's own recovery */
     }
+    PROBE(3);
     return 0xffffffffu;                                              /* start failed */
 }

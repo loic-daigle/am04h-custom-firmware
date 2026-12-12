@@ -77,7 +77,16 @@ char *fmt_s(char *p, const char *s);
 
 /* ------------------------------------------------------------------ system */
 void off_note(uint32_t caller);             /* features/offlog.c: power off starting */
-uint32_t sys_usb_left(void);               /* tick when the USB loop last ended, 0 = never */
+uint32_t sys_usb_left(void);
+/* USB replug diagnostics (build with MOD_DEFINES=USB_PROBE, features/debug.c): step markers */
+#ifdef USB_PROBE
+extern volatile uint32_t probe_stage;
+#define PROBE(s) (probe_stage = (uint32_t)(s))
+void probe_frame(uint16_t *frame);
+void probe_scan(void);
+#else
+#define PROBE(s) ((void)0)
+#endif               /* tick when the USB loop last ended, 0 = never */
 uint32_t sys_frames(void);                 /* frames presented since boot */
 int  sys_live(void);
 int  sys_usb_menu(void);                   /* the USB menu / USB mode screens are up */                       /* live camera view (video or photo, not in a menu) */

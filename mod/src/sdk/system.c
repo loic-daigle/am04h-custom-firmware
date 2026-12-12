@@ -57,6 +57,9 @@ int hk_present(void *queue, uint16_t *frame)
             if ((*f)->init) (*f)->init();
     }
     frames++;
+#ifdef USB_PROBE
+    probe_frame(frame);
+#endif
     if (frame) {
         int st = shutting_down || usb_menu ? 0 : FW_STATE;  /* 0: no feature draws (power off, USB) */
         for (const feature_t *const *f = features; *f; f++)
@@ -154,11 +157,13 @@ static void usb_keys(void)
 }
 uint32_t hk_usb_menu(uint32_t a0, uint32_t a1)
 {
+    PROBE(7);
     usb_menu = 1;
     usb_keys();
     uint32_t r = fw_usb_loop(a0, a1);
     usb_menu = 0;
     usb_left = sys_ticks() | 1;
+    PROBE(8);
     return r;
 }
 
@@ -219,6 +224,9 @@ void hk_keyscan(void)
 {
     fw_keyscan();
     zoom_watchdog();
+#ifdef USB_PROBE
+    probe_scan();
+#endif
     uint32_t v = HELD_ADC, now = fw_ticks();
 #ifdef MENU_TIMING
     tm_scans++;

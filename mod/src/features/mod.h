@@ -48,3 +48,4 @@ int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
 char *off_info(char *p);          /* why it last powered off, for Setup > Version */
 void usb_default_events(void);    /* features/usbfix.c: the USB session is over */
+

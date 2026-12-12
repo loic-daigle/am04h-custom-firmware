@@ -124,6 +124,17 @@ OVERRIDE = {
 }
 
 
+# USB replug diagnostics (MOD_DEFINES=USB_PROBE): message loops and set-up steps
+if "USB_PROBE" in os.environ.get("MOD_DEFINES", ""):
+    SYSTEM += [
+        (0x22ba4, 0x4752c, "hk_probe_usb_recv"),   # USB task: wait for a message
+        (0x1bdde, 0x324, "hk_probe_ui_recv"),      # USB menu loop: wait for a message
+        (0x22c28, 0x22360, "hk_probe_plug"),       # USB task: cable-in set-up
+        (0x22c36, 0x22530, "hk_probe_msdc"),       # SD card start
+        (0x22be2, 0x229d0, "hk_probe_uvc"),        # PC camera start
+    ]
+
+
 def sites():
     return sorted([(a, o, OVERRIDE.get(a, h)) for a, o, h in hooks_b.sites()] + SYSTEM)
 

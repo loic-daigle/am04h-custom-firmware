@@ -15,6 +15,7 @@ firmware's values when nothing works. Also: a hang after a change is undone by t
 import os, sys, struct
 import numpy as np
 from unicorn import UC_HOOK_MEM_WRITE
+from unicorn.arm_const import UC_ARM_REG_R0
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from live import Live  # noqa: E402
@@ -66,6 +67,13 @@ def run(kind):
             hw["reset"] = False
     u.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=SC, end=SC + 3)
     cb = struct.unpack('<I', bytes(u.mem_read(0x18ad84 + 0x10, 4)))[0]
+    orig_seen = []
+    s.stub(0x8568, lambda uc: orig_seen.append(uc.reg_read(UC_ARM_REG_R0)) or 0)   # the firmware's handler
+    lv.orig_seen = orig_seen
+    def irq():
+        """the real dispatcher 0x548E9(ch): status bit 6 (buffer B done) -> flags 0x10"""
+        u.mem_write(SC + 0x84, struct.pack('<I', 0x40))
+        s.call(0x548e9, 0)
     def frames(n):
         for _ in range(n):
             fx, fy, sx, sy = hw["latched"]
@@ -74,19 +82,20 @@ def run(kind):
             lv.img = BOARD[py, px].astype('<u2').tobytes()
             lv.show(1)
             tick(33)
-            s.call(cb, 0x10, 0)                            # frame done: the scaler's interrupt
+            irq()                                          # frame done: the scaler's interrupt
     def zway(): return s.call(syms["cfg_get"] | 1, 13)
-    return lv, u, s, syms, rd, hw, frames, zway, cb, tick
+    return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
 def zoom(s, syms): return s.call(syms["zoom_x1000"] | 1)
 
 
 for kind, want in (("A", 1), ("B", 2), ("none", 3)):
-    lv, u, s, syms, rd, hw, frames, zway, cb, tick = run(kind)
+    lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run(kind)
     base = hw["latched"]
     check(cb != 0x8569 and cb & 1, f"[{kind}] our interrupt is in front of the firmware's ({cb:#x})")
     frames(3)
+    check(lv.orig_seen[-3:] == [0x10] * 3, f"[{kind}] every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
     for _ in range(4):                                     # UP until a way is found (or not)
         lv.key(5)
         frames(12)
@@ -110,11 +119,11 @@ for kind, want in (("A", 1), ("B", 2), ("none", 3)):
         check(m != [], "[none] UP does what it always did")
 
 # a hang after a change: frames stop, the key task puts the firmware's values back
-lv, u, s, syms, rd, hw, frames, zway, cb, tick = run("A")
+lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
 base = hw["latched"]
 frames(3)
 lv.key(5)
-lv.show(1); tick(33); s.call(cb, 0x10, 0)                 # the change is made at this boundary
+lv.show(1); tick(33); irq()                              # the change is made at this boundary
 check(rd(0x10) < base[0], "hang test: the change was written")
 tick(700)                                                  # ...and no frame since
 s.call(syms["zoom_watchdog"] | 1)

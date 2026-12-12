@@ -38,7 +38,7 @@ int zoom_x1000(void) { return way_ok() ? levels[level] : 1000; }
 
 /* ------------------------------------------------------------------ the preview job */
 static volatile uint32_t job_ch = 0xff, b_fx, b_fy, b_ow, b_oh;
-typedef void (*isr_t)(uint32_t, uint32_t);
+typedef void (*isr_t)(uint32_t);
 static isr_t orig_cb[2];
 static volatile uint32_t cur_z = 1000;        /* level the scaler runs */
 static volatile uint32_t req_z = 1000;        /* level to put in at the next frame boundary */
@@ -77,10 +77,12 @@ static void apply(uint32_t z, uint32_t way)
     r[0] |= 1;                                   /* run */
 }
 
-/* the scaler's interrupt: the firmware's handler first, then our change at this boundary */
-static void ps_isr(uint32_t st, uint32_t ch)
+/* the scaler's interrupt: the firmware's handler first, then our change at this boundary.
+ * The dispatcher 0x548E9(ch) calls the callback with the status flags only (r0); r1 holds
+ * nothing useful, so there is one entry per channel. (The first version read the channel from
+ * r1: the firmware's handler was never called and the device stayed on the boot logo.) */
+static void boundary(uint32_t ch)
 {
-    if (ch < 2 && orig_cb[ch]) orig_cb[ch](st, ch);
     isr_count++;
     if (ch == job_ch && req_z != cur_z && req_way) {
         apply(req_z, req_way);
@@ -89,11 +91,14 @@ static void ps_isr(uint32_t st, uint32_t ch)
         applied_frames = sys_frames();
     }
 }
+static void ps_isr0(uint32_t st) { if (orig_cb[0]) orig_cb[0](st); boundary(0); }
+static void ps_isr1(uint32_t st) { if (orig_cb[1]) orig_cb[1](st); boundary(1); }
 
 /* the set-up's callback registration (0x8A70 / 0x8B60): put ours in front */
 uint32_t hk_ps_cb(uint32_t ch, uint32_t fn)
 {
-    if (ch < 2) { orig_cb[ch] = (isr_t)fn; return fw_setcb(ch, (uint32_t)ps_isr); }
+    if (ch == 0) { orig_cb[0] = (isr_t)fn; return fw_setcb(0, fn ? (uint32_t)ps_isr0 : 0); }
+    if (ch == 1) { orig_cb[1] = (isr_t)fn; return fw_setcb(1, fn ? (uint32_t)ps_isr1 : 0); }
     return fw_setcb(ch, fn);
 }
 

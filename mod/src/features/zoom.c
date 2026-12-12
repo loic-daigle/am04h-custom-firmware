@@ -1,5 +1,5 @@
 /* Digital zoom in the live view: UP zooms in, DOWN zooms out (short presses; hold DOWN still
- * freezes). Levels 1x, 1.9x, 2.5x, 3x, 4x. Real sensor zoom, through the preview scaler.
+ * freezes). Levels 1x, 1.9x, 2.5x. Real sensor zoom, through the preview scaler.
  *
  * What the device showed (2026-12-11):
  *  - The live picture is a 1024x600 job on scaler channel 0, set up once per mode by the display
@@ -26,11 +26,14 @@
 #define fw_cfg_save ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x12875)  /* config to flash */
 #define SCR(ch)    ((volatile uint32_t *)((ch) ? 0xd1400000u : 0xd1300000u))
 
-/* 4x froze the device (2026-12-11): x step 0.47, i.e. more than 2x enlargement by the scaler;
- * up to 3x worked. Levels stop at 3x, and no step is ever set below MIN_STEP (x) / MIN_STEP_Y. */
-static const uint16_t levels[] = {1000, 1875, 2500, 3000};
-#define MIN_STEP   0x9000u                    /* x: 0.5625 (3x on this unit = 0.625) */
-#define MIN_STEP_Y 0x7000u                    /* y: 0.4375 (3x on this unit = 0.439) */
+/* The scaler can enlarge at most 2x (step 0.5) on either axis (device, 2026-12-11):
+ *  - 4x: x step 0.47 froze it;
+ *  - 3x: y step 0.439 lagged a lot, and zooming back out from it broke the picture;
+ *  - 1.9x and 2.5x (smallest step: y 0.527) worked, in and out.
+ * So levels stop at 2.5x, and no step is ever set below 0.5 on either axis. */
+static const uint16_t levels[] = {1000, 1875, 2500};
+#define MIN_STEP   0x8000u                    /* x: 0.5 */
+#define MIN_STEP_Y 0x8000u                    /* y: 0.5 (2.5x on this unit = 0.527) */
 #define NLEV ((int)(sizeof levels / sizeof levels[0]))
 static volatile int level;                    /* index in levels */
 static uint32_t shown_until;

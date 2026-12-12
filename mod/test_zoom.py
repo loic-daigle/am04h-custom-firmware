@@ -46,12 +46,13 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 16, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 17, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
     hw = {"latched": (rd(0x10), rd(0x14), rd(0x18), rd(0x1c)), "reset": False, "prev0": rd(0)}
     hw["outside"] = []
+    hw["over"] = []
     def on_write(uc, access, addr, size, value, ud):    # the simulated hardware
         if SC + 0x10 <= addr <= SC + 0x1c:                 # window inside the picture after each write?
             r = {o: struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24)}
@@ -69,6 +70,8 @@ def run(kind):
         if rising and (kind == "A" or (kind == "B" and hw["reset"])):
             hw["latched"] = tuple(struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x10, 0x14, 0x18, 0x1c))
             hw["reset"] = False
+            if min(hw["latched"][:2]) < 0x8000:            # more than 2x enlargement: lag / broken on the device
+                hw["over"].append(tuple(hex(v) for v in hw["latched"][:2]))
     u.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=SC, end=SC + 0x24)
     cb = struct.unpack('<I', bytes(u.mem_read(0x18ad84 + 0x10, 4)))[0]
     orig_seen = []
@@ -87,7 +90,7 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 16)
+    def zway(): return s.call(syms["cfg_get"] | 1, 17)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
@@ -108,8 +111,8 @@ check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway
 for _ in range(4):
     lv.key(5); frames(2)
 fx, fy = hw["latched"][:2]
-check(zoom(s, syms) == 3000 and abs(fx * 3 - base[0]) < 8 and len(lv.saves) == 1, f"UP x4: stops at 3x, each level right away, no more flash writes (step {fx / 65536:.3f})")
-check(fx >= 0x9000 and fy >= 0x7000, f"no step below what the scaler did on the device (x {fx / 65536:.3f}, y {fy / 65536:.3f}; 4x = 0.47 froze it)")
+check(zoom(s, syms) == 2500 and abs(fx * 2.5 - base[0]) < 8 and len(lv.saves) == 1, f"UP x4: stops at 2.5x, each level right away, no more flash writes (step {fx / 65536:.3f})")
+check(fx >= 0x8000 and fy >= 0x8000, f"never more than 2x enlargement on either axis (x {fx / 65536:.3f}, y {fy / 65536:.3f}; on the device 4x x 0.47 froze, 3x y 0.439 lagged and broke on the way out)")
 lv.state(0x102); frames(3)
 check(hw["latched"] == base, "playback: the firmware's values")
 lv.state(0x100); frames(3)
@@ -122,6 +125,7 @@ for _ in range(5): lv.key(4)
 frames(3)
 check(hw["latched"] == base and zoom(s, syms) == 1000, "DOWN to 1x: the firmware's values")
 lv.key(5); frames(2); lv.key(5); frames(2); lv.key(5); frames(2); lv.key(4); frames(2); lv.key(4); frames(2); lv.key(4); frames(2)
+check(hw["over"] == [], f"the scaler is never asked for more than 2x enlargement ({hw['over'][:1]})")
 check(hw["outside"] == [], f"in and out, the window never leaves the sensor picture, even between two writes ({hw['outside'][:1]})")
 
 # kind B hardware (A has no effect) is not detected any more: the device showed A works

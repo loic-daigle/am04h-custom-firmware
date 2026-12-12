@@ -13,7 +13,7 @@ SECTIONS {
     .text2 : { */menu.c.o(.text .text.* .rodata .rodata.*) */usbname.c.o(.text .text.* .rodata .rodata.*) } > CAVE2
     .text3 : { */keymap.c.o(.text .text.* .rodata .rodata.*) */remote.c.o(.text .text.* .rodata .rodata.*) */crosshair.c.o(.text .text.* .rodata .rodata.*) } > CAVE3
     .text5 : { */uvc.c.o(.text .text.* .rodata .rodata.*) */idle.c.o(.text .text.* .rodata .rodata.*) */dashcam.c.o(.text .text.* .rodata .rodata.*) } > CAVE5
-    .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) */usbfix.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
+    .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
     .text : { KEEP(*(.text.hook*)) *(.text*) *(.rodata*) } > CAVE
     .data : { *(.data*) } > CAVE
     .bss  : { *(.bss*) *(COMMON) } > CAVE

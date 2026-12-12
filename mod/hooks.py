@@ -63,6 +63,27 @@ SYSTEM = [
     (0x41eb6, 0x3e940, "hk_uvc_set_events"),  # USB again without restarting (features/usbfix.c)
     (0x133f8, 0x6c90, "hk_usb_frame"),
     (0x223dc, 0x57d70, "hk_usb_start"),
+    (0x1e46e, 0x266dc, "hk_reclog"),  # why a recording stopped (features/offlog.c)
+    (0x1e532, 0x266dc, "hk_reclog"),
+    (0x1e6f6, 0x266dc, "hk_reclog"),
+    (0x1e77a, 0x266dc, "hk_reclog"),
+    (0x1e7f4, 0x266dc, "hk_reclog"),
+    (0x1e802, 0x266dc, "hk_reclog"),
+    (0x1eab2, 0x266dc, "hk_reclog"),
+    (0x1eb1a, 0x266dc, "hk_reclog"),
+    (0x1eb80, 0x266dc, "hk_reclog"),
+    (0x1eb8a, 0x266dc, "hk_reclog"),
+    (0x1ed16, 0x266dc, "hk_reclog"),
+    (0x1efb8, 0x266dc, "hk_reclog"),
+    (0x1f212, 0x266dc, "hk_reclog"),
+    (0x1f422, 0x266dc, "hk_reclog"),
+    (0x1f78a, 0x266dc, "hk_reclog"),
+    (0x1f7c6, 0x266dc, "hk_reclog"),
+    (0x1fa84, 0x266dc, "hk_reclog"),
+    (0x1fa8c, 0x266dc, "hk_reclog"),
+    (0x1fa94, 0x266dc, "hk_reclog"),
+    (0x1fab4, 0x266dc, "hk_reclog"),
+    (0x1fac4, 0x266dc, "hk_reclog"),
     (0x20582, 0x1fb1c, "hk_room"),         # dashcam behaviours off (features/dashcam.c): room for a video
     (0x20a02, 0x1fb1c, "hk_room"),         #   file without deleting old ones
     (0x20b02, 0x1fb1c, "hk_room"),

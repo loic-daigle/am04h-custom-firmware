@@ -20,7 +20,8 @@ enum {
     /* 13 - 18: earlier zoom settings, retired; may still hold old values on a device */
     CFG_ZWAY = 19,      /* zoom: 0 never zoomed, 2 works, 3 hung (features/zoom.c) */
     CFG_LASTOFF = 20,   /* why the device last powered off (features/offlog.c), +0x80: right after USB */
-    CFG_LASTOFF_AT = 21,/* ... and the call site that powered it off, /2, two bytes (21, 22) */
+    /* 21, 22: the power-off call site (retired) */
+    CFG_RECLOG = 23,    /* why the last recordings stopped, newest first, 4 bytes (23..26) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */
@@ -47,5 +48,6 @@ void scale_calibrate(int ref);
 int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
 char *off_info(char *p);          /* why it last powered off, for Setup > Version */
+char *rec_info(char *p);          /* why the last recordings stopped, for Setup > Version */
 void usb_default_events(void);    /* features/usbfix.c: the USB session is over */
 

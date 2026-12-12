@@ -24,7 +24,7 @@
 
 #define RECORDING  (*(volatile uint8_t *)0x16a3a8)
 
-static int16_t ref[GX * GY];      /* reference: block / grid average, x1024 */
+static int16_t *ref, *cur;        /* reference (block / grid average, x1024) and this sample: heap */
 static int cur_mean;
 static uint8_t have_ref, changed, moving_shown;
 static uint32_t last_t, last_motion_t;
@@ -60,7 +60,8 @@ static void frame(uint16_t *fb, int state)
     uint32_t now = sys_ticks();
     if (now - last_t >= 250) {
         last_t = now;
-        static int16_t cur[GX * GY];               /* not on the display task stack */
+        if (!ref && !(ref = fw_malloc(2 * GX * GY * sizeof *ref))) return;   /* not in the code cave */
+        cur = ref + GX * GY;
         sample(fb, cur);
         /* each block against the reference scaled to today's overall brightness */
         int n = 0;

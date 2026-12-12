@@ -50,12 +50,12 @@ for name, code, text in (("hk_off_key", 1, "power key"), ("hk_off_idle", 2, "aut
     check(sent and cfg() == code and info() == f"Last power off: {text}",
           f"{name}: the power-off message still goes out; at power off its reason is saved ({cfg():#x}, {info()!r})")
 for site, text in ((0x107f8, "HDMI unplugged"), (0x1c6d0, "power key"), (0x12fb2, "firmware update"),
-                   (0x1c272, "from 0x1C272")):
+                   (0x1c272, "other")):
     power_off(site)
     check(info() == f"Last power off: {text}", f"called straight from {site:#x}: {info()!r}")
 tick(5000)
 power_off(0x185c8)                                       # the message's handler, but no message lately
-check(info() == "Last power off: from 0x185C8", f"a handler of the message without a recent one: kept as its address ({info()!r})")
+check(info() == "Last power off: other", f"a handler of the message without a recent one: 'other' ({info()!r})")
 u.mem_write(syms["usb_left"], struct.pack('<I', ticks() | 1))      # the USB screen just ended
 tick(1000)
 post("hk_off_battery"); tick(100); power_off(0x1777a)
@@ -92,6 +92,20 @@ def unplug(flag_cleared_at=None, scans=120, menu_loop=False):
             else: s2.call(sy2["hk_usb_end"] | 1, 0, 0, 0, 0)
         if scan() and off is None: off = i
     return off
+
+# why recordings stop: each recorder stop / failure message is logged (newest first, 4 kept)
+def rec():
+    r = s.call(syms["rec_info"] | 1, BUF)
+    return bytes(u.mem_read(BUF, 64)).split(b"\0")[0].decode() if r else None
+check(rec() is None, "no recording stop logged yet: no line")
+s.stub(0x266dc, lambda uc: 0)
+for fmt in (0xa5234, 0xa4e0c):                            # REC_STOP message, then "Video Record Stop"
+    s.call(syms["hk_reclog"] | 1, fmt, 0, 0, 0)
+s.call(syms["hk_reclog"] | 1, 0xa4fbc, 0, 0, 0)          # another message: not a stop reason
+check(rec() == "Record log: 1 11", f"recorder messages logged, newest first; other prints ignored ({rec()!r})")
+for fmt in (0xa4f18, 0xa5034, 0xa4ea4, 0xa5164):
+    s.call(syms["hk_reclog"] | 1, fmt, 0, 0, 0)
+check(rec() == "Record log: 16 7 13 8", f"only the last four kept ({rec()!r})")
 
 if "--stock" in sys.argv:
     off = unplug()

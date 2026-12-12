@@ -26,7 +26,11 @@
 #define fw_cfg_save ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x12875)  /* config to flash */
 #define SCR(ch)    ((volatile uint32_t *)((ch) ? 0xd1400000u : 0xd1300000u))
 
-static const uint16_t levels[] = {1000, 1875, 2500, 3000, 4000};
+/* 4x froze the device (2026-12-11): x step 0.47, i.e. more than 2x enlargement by the scaler;
+ * up to 3x worked. Levels stop at 3x, and no step is ever set below MIN_STEP (x) / MIN_STEP_Y. */
+static const uint16_t levels[] = {1000, 1875, 2500, 3000};
+#define MIN_STEP   0x9000u                    /* x: 0.5625 (3x on this unit = 0.625) */
+#define MIN_STEP_Y 0x7000u                    /* y: 0.4375 (3x on this unit = 0.439) */
 #define NLEV ((int)(sizeof levels / sizeof levels[0]))
 static volatile int level;                    /* index in levels */
 static uint32_t shown_until;
@@ -59,6 +63,7 @@ static void apply(uint32_t z, uint32_t way)
 {
     volatile uint32_t *r = SCR(job_ch);
     uint32_t zx = b_fx * 1000 / z, zy = b_fy * 1000 / z;       /* steps < 0x40000: fits */
+    if (zx < MIN_STEP || zy < MIN_STEP_Y) return;              /* beyond what the scaler can do */
     uint32_t sx = (b_fx * b_ow - zx * b_ow) / 2 & ~0xffffu;    /* keep the 1x centre */
     uint32_t sy = (b_fy * b_oh - zy * b_oh) / 2 & ~0xffffu;
     if (way == 2) {

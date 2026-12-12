@@ -46,7 +46,7 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 14, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 15, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
@@ -79,7 +79,7 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 14)
+    def zway(): return s.call(syms["cfg_get"] | 1, 15)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
@@ -99,7 +99,9 @@ frames(32)
 check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway()})")
 for _ in range(4):
     lv.key(5); frames(2)
-check(abs(hw["latched"][0] * 4 - base[0]) < 8 and len(lv.saves) == 1, "UP x4: 4x, each level right away, no more flash writes")
+fx, fy = hw["latched"][:2]
+check(zoom(s, syms) == 3000 and abs(fx * 3 - base[0]) < 8 and len(lv.saves) == 1, f"UP x4: stops at 3x, each level right away, no more flash writes (step {fx / 65536:.3f})")
+check(fx >= 0x9000 and fy >= 0x7000, f"no step below what the scaler did on the device (x {fx / 65536:.3f}, y {fy / 65536:.3f}; 4x = 0.47 froze it)")
 lv.state(0x102); frames(3)
 check(hw["latched"] == base, "playback: the firmware's values")
 lv.state(0x100); frames(3)

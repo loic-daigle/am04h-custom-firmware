@@ -7,17 +7,15 @@
  *    continuously; its interrupt (0x8569, "PS") only swaps the frame buffers.
  *  - Steps written into the running job are ignored.
  *  - Re-running the whole set-up (message 0x65000000) while the preview runs froze the device.
- * So the new steps are put in at a frame boundary, from inside the scaler's own interrupt, by
- * stopping the channel, writing, and starting it again. Two ways are known to be used by the
- * firmware's drivers and are tried in turn, A then B:
- *   A: clear the run bit (+0x00 bit 0), write steps / starts, set it again;
+ * So the new steps are put in at a frame boundary, from inside the scaler's own interrupt:
+ *   A: clear the run bit (+0x00 bit 0), write steps / starts, set it again (works: device,
+ *      2026-12-11, every level);
  *   B: the same with a reset pulse (bit 2) in between and every register written back.
- * Whether a way works is checked on the picture itself: before and after, a grid of the screen
- * is compared with the zoom that was asked for. The first way that works is remembered
- * (CFG_ZWAY); if none does, zoom says so and stays off, nothing else changes. If frames stop
- * coming after a change, the key task puts the firmware's values back and starts the channel.
- * Before each try the setting is saved to flash as "this way failed", so after a hard hang
- * and a restart the next way is tried, never the same one twice.
+ * A is used. Safety: before the first change the setting is saved to flash as "A hung", and
+ * set to "A works" once frames keep coming; if frames stop after a change, the key task puts
+ * the firmware's values back and starts the channel, and B is used from then on (B hanging too:
+ * "Zoom not available"). So a hard hang + restart never repeats the same way. (An automatic check
+ * comparing the picture before / after gave false "no" on the device and was removed.)
  * Photos and videos use other jobs: never touched. Not while recording. CFG_ZOOM: 0 on, 1 off. */
 #include "mod.h"
 
@@ -102,9 +100,7 @@ uint32_t hk_ps_cb(uint32_t ch, uint32_t fn)
     return fw_setcb(ch, fn);
 }
 
-enum { T_IDLE, T_WAIT, T_BACK };
-static uint8_t tstate, tway;
-static uint32_t tz, tt;
+static volatile uint8_t trying;               /* way being used for the first time (1 A, 2 B) */
 
 /* key task, every scan: if frames stop after a change, put the firmware's values back */
 void zoom_watchdog(void)
@@ -117,47 +113,16 @@ void zoom_watchdog(void)
         r[0] |= 1;
         cur_z = req_z = 1000;
         applied_t = 0;
-        cfg_set(CFG_ZWAY, (uint8_t)(tstate != T_IDLE && tway == 1 ? 4 : 3));   /* A hung: B next; else none */
+        uint8_t w = cfg_get(CFG_ZWAY);
+        cfg_set(CFG_ZWAY, (uint8_t)((trying == 1 || w == 1 || w == 0) ? 4 : 3));  /* A hung: B; B hung: none */
+        trying = 0;
     }
 }
 
 /* ------------------------------------------------------------------ is it working? */
-/* CFG_ZWAY: 0 not tested, 1 A works, 2 B works, 3 none works, 4 A hung (try B) */
-int way_ok(void) { uint8_t w = cfg_get(CFG_ZWAY); return w == 1 || w == 2; }
-
-/* the check: before the change, the screen at a grid of points p and at the points the zoom
- * would bring to p (centre + (p - centre) / zoom); after, the screen at p again */
-#define GX 44
-#define GY 24
-#define NP (GX * GY)
-static uint8_t *a0, *b0, *a1;
-
-static inline int px(const uint16_t *fb, int x, int y) { return (fb[y * FB_W + x] >> 5) & 63; }
-static inline int gx(int i) { return 512 + (i % GX - GX / 2) * 16; }
-static inline int gy(int i) { return 300 + (i / GX - GY / 2) * 16; }
-
-static void grab_before(const uint16_t *fb, uint32_t z)
-{
-    for (int i = 0; i < NP; i++) {
-        int x = gx(i), y = gy(i);
-        a0[i] = (uint8_t)px(fb, x, y);
-        b0[i] = (uint8_t)px(fb, 512 + (x - 512) * 1000 / (int)z, 300 + (y - 300) * 1000 / (int)z);
-    }
-}
-
-static void grab_after(const uint16_t *fb) { for (int i = 0; i < NP; i++) a1[i] = (uint8_t)px(fb, gx(i), gy(i)); }
-
-/* 1: the picture became the zoomed one, 0: it did not, -1: too flat to tell */
-static int looks_zoomed(void)
-{
-    int tex = 0, same = 0, zoomed = 0;
-    for (int i = 0; i < NP; i++) {
-        int d = a0[i] - a0[i + 1 < NP ? i + 1 : 0], e = a1[i] - a0[i], f = a1[i] - b0[i];
-        tex += d < 0 ? -d : d; same += e < 0 ? -e : e; zoomed += f < 0 ? -f : f;
-    }
-    if (tex < NP * 2) return -1;
-    return zoomed * 10 < same * 7;
-}
+/* CFG_ZWAY: 0 not used yet (A), 1 A works, 2 B works, 3 B hung too (none), 4 A hung (use B) */
+static uint32_t way(void) { uint8_t w = cfg_get(CFG_ZWAY); return w == 3 ? 0 : (w == 2 || w == 4) ? 2 : 1; }
+int way_ok(void) { return cfg_get(CFG_ZWAY) != 3; }
 
 static uint32_t wanted(void)
 {
@@ -171,7 +136,7 @@ static uint32_t wanted(void)
 int zoom_step(int arg)
 {
     uint8_t w = cfg_get(CFG_ZWAY);
-    if (cfg_get(CFG_ZOOM) == 1 || RECORDING || w == 3 || job_ch > 1 || tstate != T_IDLE) return 0;
+    if (cfg_get(CFG_ZOOM) == 1 || RECORDING || w == 3 || job_ch > 1) return 0;
     int l = level + arg;
     level = l < 0 ? 0 : l >= NLEV ? NLEV - 1 : l;
     shown_until = sys_ticks() + 1500;
@@ -184,40 +149,21 @@ static void frame(uint16_t *fb, int state)
     if (cfg_get(CFG_ZOOM) == 1) level = 0;
     uint8_t w = cfg_get(CFG_ZWAY);
     uint32_t want = wanted();
-    if (job_ch <= 1 && !RECORDING) {
-        if (way_ok()) {                          /* known way: just ask for the level */
-            if (want != req_z) { req_way = w; req_z = want; }
-        } else if ((w != 3 || tstate != T_IDLE) && live) {   /* find the way, on the picture */
-            if (!a0) { a0 = fw_malloc(NP * 3); b0 = a0 ? a0 + NP : 0; a1 = a0 ? a0 + 2 * NP : 0; }
-            if (a0) switch (tstate) {
-            case T_IDLE:
-                if (want != 1000 && cur_z == 1000) {
-                    tway = w == 4 ? 2 : 1; tz = want;
-                    grab_before(fb, tz);
-                    /* saved first, as if this way failed: if the device hangs and is restarted,
-                     * the next try uses the next way instead of the same one */
-                    cfg_set(CFG_ZWAY, tway == 1 ? 4 : 3);
-                    fw_cfg_save(0, 0, 0, 0);
-                    req_way = tway; req_z = tz;
-                    tstate = T_WAIT; tt = sys_ticks();
-                }
-                break;
-            case T_WAIT:
-                if (cur_z == tz && sys_frames() - applied_frames > 4) {
-                    grab_after(fb);
-                    int ok = looks_zoomed();
-                    if (ok == 1) { cfg_set(CFG_ZWAY, tway); tstate = T_IDLE; break; }
-                    if (ok < 0) { req_z = 1000; tstate = T_BACK; break; }   /* flat: try later */
-                    req_z = 1000;                /* no effect: back to 1x, next way */
-                    cfg_set(CFG_ZWAY, tway == 1 ? 4 : 3);
-                    tstate = T_BACK;
-                } else if (sys_ticks() - tt > 2000) { req_z = 1000; tstate = T_BACK; }
-                break;
-            case T_BACK:
-                if (cur_z == 1000) { tstate = T_IDLE; if (cfg_get(CFG_ZWAY) == 3) level = 0; }
-                break;
-            }
+    if (job_ch <= 1 && !RECORDING && w != 3 && want != req_z) {
+        if (want != 1000 && (w == 0 || w == 4) && !trying) {
+            /* first change with this way: saved as "hung" first, so a hard hang + restart
+             * moves on to the next way */
+            cfg_set(CFG_ZWAY, w == 0 ? 4 : 3);
+            fw_cfg_save(0, 0, 0, 0);
+            trying = w == 0 ? 1 : 2;
         }
+        req_way = (uint8_t)(trying ? trying : way());
+        req_z = want;
+    }
+    /* frames keep coming after the change: this way works */
+    if (trying && cur_z != 1000 && sys_frames() - applied_frames > 30) {
+        cfg_set(CFG_ZWAY, trying);
+        trying = 0;
     }
     if (!live) return;
     /* level: always while zoomed (small), bigger for 1.5 s after a change */
@@ -230,7 +176,6 @@ static void frame(uint16_t *fb, int state)
         *q++ = '.';
         q = fmt_u(q, (uint32_t)(z % 1000 + 50) / 100 % 10);
         *q++ = 'x';
-        if (!way_ok() && z != 1000) q = fmt_s(q, " ...");     /* finding the way */
     }
     *q = 0;
     int asc = font_ascent(), h = asc * 2, wd = g_text_width(s) + asc * 2;

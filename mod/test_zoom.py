@@ -2,14 +2,10 @@
 """test_zoom.py - digital zoom (features/zoom.c), with a simulated preview scaler.
 
 The real preview set-up (0x88C1) runs, so our hooks learn the job and put their interrupt in
-front of the firmware's. The camera picture is then made from a large board image through the
-scaler registers the "hardware" has taken. Three kinds of hardware are simulated, because the
-device's behaviour is not known yet:
-  A    takes new steps when the run bit goes 0 -> 1
-  B    takes them only after a reset pulse (bit 2)
-  none never takes them
-For each, the zoom must find the way by itself (or say it is not available) and leave the
-firmware's values when nothing works. Also: a hang after a change is undone by the key task.
+front of the firmware's; the interrupt is raised through the real dispatcher 0x548E9. The camera
+picture is made from a large board image through the scaler registers the simulated hardware
+has taken (on a run bit 0 -> 1, as way A needs; the device zoomed with it). Also: the flash
+save before a way is used, a hang undone by the key task, and way B used after that.
 
     python mod/test_zoom.py out/FW_full.bin"""
 import os, sys, struct
@@ -50,7 +46,7 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 13, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 14, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
@@ -83,41 +79,40 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 13)
+    def zway(): return s.call(syms["cfg_get"] | 1, 14)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
 def zoom(s, syms): return s.call(syms["zoom_x1000"] | 1)
 
 
-for kind, want in (("A", 1), ("B", 2), ("none", 3)):
-    lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run(kind)
-    base = hw["latched"]
-    check(cb != 0x8569 and cb & 1, f"[{kind}] our interrupt is in front of the firmware's ({cb:#x})")
-    frames(3)
-    check(lv.orig_seen[-3:] == [0x10] * 3, f"[{kind}] every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
-    for _ in range(4):                                     # UP until a way is found (or not)
-        lv.key(5)
-        frames(12)
-    check(lv.saves[:1] == [4], f"[{kind}] before the first try, 'way A failed' is saved to flash ({lv.saves})")
-    check(zway() == want, f"[{kind}] the zoom found {('way A', 'way B', 'no way')[want - 1]} by itself (CFG_ZWAY {zway()})")
-    if want in (1, 2):
-        z = zoom(s, syms)
-        fx, fy, sx, sy = hw["latched"]
-        check(abs(fx * z / 1000 - base[0]) < 64 and sx > 0, f"[{kind}] the picture is zoomed {z / 1000}x (step {fx / 65536:.3f}, start {sx >> 16})")
-        lv.state(0x102); frames(4)
-        check(hw["latched"] == base, f"[{kind}] playback: the firmware's values")
-        lv.state(0x100); frames(4)
-        check(hw["latched"][0] < base[0], f"[{kind}] back in the live view: zoomed again")
-        for _ in range(5): lv.key(4)
-        frames(4)
-        check(hw["latched"] == base and zoom(s, syms) == 1000, f"[{kind}] DOWN to 1x: the firmware's values")
-    else:
-        check(hw["latched"] == base and rd(0x10) == base[0] and rd(0x18) == 0, "[none] nothing works: the scaler holds the firmware's values")
-        check(zoom(s, syms) == 1000, "[none] zoom stays at 1x (scale bar unaffected)")
-        m = lv.key(5)
-        check(m != [], "[none] UP does what it always did")
+lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
+base = hw["latched"]
+check(cb != 0x8569 and cb & 1, f"our interrupt is in front of the firmware's ({cb:#x})")
+frames(3)
+check(lv.orig_seen[-3:] == [0x10] * 3, f"every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
+lv.key(5); frames(3)
+check(lv.saves[:1] == [4], f"before the first change, 'way A hung' is saved to flash ({lv.saves})")
+fx = hw["latched"][0]
+check(abs(fx * 1875 / 1000 - base[0]) < 64 and hw["latched"][2] > 0, f"UP: the picture is zoomed 1.9x at the next frame (step {fx / 65536:.3f})")
+frames(32)
+check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway()})")
+for _ in range(4):
+    lv.key(5); frames(2)
+check(abs(hw["latched"][0] * 4 - base[0]) < 8 and len(lv.saves) == 1, "UP x4: 4x, each level right away, no more flash writes")
+lv.state(0x102); frames(3)
+check(hw["latched"] == base, "playback: the firmware's values")
+lv.state(0x100); frames(3)
+check(hw["latched"][0] < base[0], "back in the live view: zoomed again")
+lv.u.mem_write(0x16a3a8, b"\x01")
+m = lv.key(4); frames(2)
+check(hw["latched"][0] < base[0] and m != [], "while recording: no zoom change, DOWN does what it always did")
+lv.u.mem_write(0x16a3a8, b"\x00")
+for _ in range(5): lv.key(4)
+frames(3)
+check(hw["latched"] == base and zoom(s, syms) == 1000, "DOWN to 1x: the firmware's values")
 
+# kind B hardware (A has no effect) is not detected any more: the device showed A works
 # a hang after a change: frames stop, the key task puts the firmware's values back
 lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
 base = hw["latched"]
@@ -128,6 +123,11 @@ check(rd(0x10) < base[0], "hang test: the change was written")
 tick(700)                                                  # ...and no frame since
 s.call(syms["zoom_watchdog"] | 1)
 check(rd(0x10) == base[0] and rd(0x18) == 0 and rd(0) & 1, "hang: firmware's values back and the channel running")
-check(zway() == 4, f"hang with way A: way B is tried next (CFG_ZWAY {zway()})")
+check(zway() == 4, f"hang with way A: way B is used next (CFG_ZWAY {zway()})")
+frames(3)
+lv.key(5); frames(3)
+check(lv.saves[-1:] == [3] and hw["latched"][0] < base[0], f"next change: 'B hung' saved first, then zoomed with B ({lv.saves})")
+frames(32)
+check(zway() == 2, f"frames keep coming: way B marked as working (CFG_ZWAY {zway()})")
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

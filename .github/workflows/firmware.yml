@@ -82,6 +82,9 @@ jobs:
       - name: Check - dashcam behaviours off
         run: python mod/test_dashcam.py out/FW_full.bin
 
+      - name: Check - USB a second time without restarting
+        run: python mod/test_usb.py out/FW_full.bin
+
       - name: Check - layout audit (109 screens)
         run: python mod/audit.py out/FW_full.bin
 

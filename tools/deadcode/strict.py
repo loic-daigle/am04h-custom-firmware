@@ -1,9 +1,8 @@
 """Strict check for a range [a,e): nothing outside it refers to any address inside it.
-import os
  - any 32-bit word (2-aligned) anywhere in the image (code+data) whose value is in [a,e) (+thumb bit)
  - any branch/call/cbz/adr/ldr-literal target in [a,e) decoded from outside it (linear sweep of all code)
  - any movw/movt pair building an address in it"""
-import struct, re, sys
+import os, struct, re, sys
 from capstone import *
 c = open(os.environ.get('CODE', 'main_code.bin'), 'rb').read()
 CODE_END = 0xBA4A4

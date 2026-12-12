@@ -60,6 +60,8 @@ SYSTEM = [
     (0x17968, 0x13518, "hk_usb_end"),      # USB session over when the live view takes over (features/idle.c)
     (0x1885a, 0x13518, "hk_usb_end"),
     (0x1f6d0, 0x13518, "hk_usb_end"),
+    (0x41eb6, 0x3e940, "hk_uvc_set_events"),  # USB again without restarting (features/usbfix.c)
+    (0x133f8, 0x6c90, "hk_usb_frame"),
     (0x1fb24, 0x124fc, "hk_cyc_setting"),  # dashcam behaviours off (features/dashcam.c): loop-delete
     (0x1ffa6, 0x5a668, "hk_autodel_free"), #   timed delete of the oldest video
     (0x107f8, 0x14354, "hk_hdmi_out_off"), #   HDMI unplugged: back to the screen, no power off
@@ -127,7 +129,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

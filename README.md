@@ -158,6 +158,7 @@ emulator:
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
 | `mod/test_power.py` | Why it last powered off (every power-off path, shown on Setup > Version); no power-off after unplugging in PC camera mode, through the real routine |
 | `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
+| `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0 |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 

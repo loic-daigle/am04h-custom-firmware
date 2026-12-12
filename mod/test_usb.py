@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""test_usb.py - USB a second time without restarting (features/usbfix.c, features/idle.c):
+the PC camera's bus-event handler never arms the watchdog on "suspend", the default handler is
+back when the session ends, and the USB screen never gets frame address 0.
+
+    python mod/test_usb.py out/FW_full.bin"""
+import os, sys, struct
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from live import Live  # noqa: E402
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
+
+fails = 0
+def check(ok, what):
+    global fails
+    print(("ok   " if ok else "FAIL ") + what)
+    fails += not ok
+
+path = sys.argv[1]
+CB4 = 0x16e6b0 + 0x40
+WDT = 0xd0000028
+
+def fresh():
+    lv = Live(path)
+    u = lv.u
+    wd = []
+    try:
+        u.mem_map(0xd0000000, 0x1000)
+    except Exception:
+        pass
+    u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, acc, a, sz, v, d: wd.append(v), begin=WDT, end=WDT + 3)
+    lv.s.stub(0x266dc, lambda uc: 0)                    # printf
+    return lv, u, lv.s, lv.syms, wd
+
+# the stock handler: "suspend" (event 5) arms the watchdog for an immediate reset
+lv, u, s, syms, wd = fresh()
+s.call(0x41991, 5, 0, 0, 0)
+check(0x8003 in wd, f"stock PC camera handler: suspend writes 0x8003 to the watchdog ({[hex(v) for v in wd]})")
+
+# ours: the PC camera driver installs its handler through our hook
+lv, u, s, syms, wd = fresh()
+s.call(syms["hk_uvc_set_events"] | 1, 4, 0x41991, 0, 0)
+cb = struct.unpack('<I', bytes(u.mem_read(CB4, 4)))[0]
+check(cb not in (0, 0x41991) and (cb & ~1) == (syms["uvc_events"] & ~1), f"PC camera start: bus events go through our wrapper ({cb:#x})")
+into = []
+u.hook_add(UC_HOOK_CODE, lambda uc, a, sz, d: into.append(1), begin=0x41990, end=0x41990)
+s.call(cb, 5, 0, 0, 0)
+check(not wd and not into, "suspend: not passed on, the watchdog untouched")
+s.call(cb, 6, 0, 0, 0)
+check(len(into) == 1 and not wd, "resume (and every other event): passed to the camera's handler")
+s.call(syms["hk_uvc_set_events"] | 1, 0, 0x40a65, 0, 0)
+check(struct.unpack('<I', bytes(u.mem_read(0x16e6b0 + 0xc, 4)))[0] == 0x40a65, "other callbacks it installs: unchanged")
+
+# the session ends (the live view takes over): default handler again, USB-session flag off
+u.mem_write(0x16a698, b"\x01")
+for a in (0x12464, 0x471bc, 0x1d8): s.stub(a, lambda uc: 0)
+s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
+cb = struct.unpack('<I', bytes(u.mem_read(CB4, 4)))[0]
+check(cb == 0x3e545 and u.mem_read(0x16a698, 1)[0] == 0, f"session over: default bus-event handler (0x3E545) and USB-session flag off ({cb:#x})")
+
+# the USB screen's frame: normal, and with the pool empty
+lv, u, s, syms, wd = fresh()
+pool = struct.unpack('<5I', bytes(u.mem_read(0x169dec, 20)))
+f = s.call(syms["hk_usb_frame"] | 1, 0x169dec)
+check(f == pool[0], f"free frame available: that one, at once ({f:#x})")
+u.mem_write(0x169dec, b"\0" * 20)                      # every frame in use
+slept = []
+s.stub(0x48290, lambda uc: slept.append(1) or 0)
+f = s.call(syms["hk_usb_frame"] | 1, 0x169dec, max_insn=200_000_000)
+check(f != 0 and f == pool[0] and len(slept) >= 1000, f"pool empty: waits ~2 s, then a pool frame, never 0 ({f:#x}, {len(slept)} waits)")
+
+print("ALL OK" if not fails else f"{fails} FAILED")
+sys.exit(1 if fails else 0)

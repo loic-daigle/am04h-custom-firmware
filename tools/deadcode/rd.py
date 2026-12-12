@@ -1,10 +1,9 @@
 """Recursive-descent reachability at instruction level.
-import os
 Roots: reset/vector words, the entry, every 2-aligned word anywhere in the image with the thumb bit
 set pointing into code, movw/movt pairs, adr targets reached. Follows fall-through, branches,
 calls, cbz, tbb/tbh tables (bounded by the preceding cmp). Marks literal pool words as data.
 Output: reach.bin (1 byte per code byte: 1 instr, 2 literal/table)."""
-import struct, re, sys, pickle
+import os, struct, re, sys, pickle
 from capstone import *
 from capstone.arm import *
 c = open(os.environ.get('CODE', 'main_code.bin'), 'rb').read()

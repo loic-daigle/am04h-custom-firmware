@@ -19,7 +19,8 @@ enum {
     CFG_UVCQ = 12,      /* PC camera JPEG quality: 0 high (85), 1 stock, 2 max (95) */
     CFG_ZWAY_OLD = 13,  /* (zoom way, first version: picture check) unused */
     CFG_ZWAY_OLD2 = 14, /* (zoom way, second version: froze at 4x) unused */
-    CFG_ZWAY = 15,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
+    CFG_ZWAY_OLD3 = 15, /* (zoom way, third version: the zoom-out freeze marked way A) unused */
+    CFG_ZWAY = 16,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */

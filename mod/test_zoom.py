@@ -46,7 +46,7 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 15, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 16, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
@@ -87,7 +87,7 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 15)
+    def zway(): return s.call(syms["cfg_get"] | 1, 16)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 

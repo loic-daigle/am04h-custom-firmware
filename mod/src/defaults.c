@@ -10,6 +10,7 @@
  *   0x0F photo resolution (0 16M .. 6 2MHD 1920x1080 .. 8 VGA)
  *   0x11 sharpness (0 intensive, 1 standard, 2 soft)
  *   0x12 video date stamp (0 off, 1 on)   0x14 burst (0 off, 1 on)
+ *   0x0D parking / G-sensor level (0 off)   0x23 loop recording minutes (0 off)
  *   0x22 light source frequency (0 50 Hz, 1 60 Hz)   0x32 video resolution (0 1080p, 1 720p)
  *   0x33 screen saver (like auto power off)          0x34 photo date stamp (0 off, 1 date, 2 date+time)
  *   0x35 date format (0..2)          0x46 line assist (0 off, 1 on) */
@@ -20,6 +21,8 @@ static const uint8_t ours[][2] = {
     {0x12, 0},      /* no date burned into videos */
     {0x34, 0},      /* no date burned into photos */
     {0x0B, 0},      /* photos in high quality */
+    {0x23, 0},      /* loop recording off (dashcam: deletes old videos; features/dashcam.c) */
+    {0x0D, 0},      /* parking mode / G-sensor off (features/dashcam.c) */
 };
 
 #define CFG ((volatile uint8_t *)0x193b6c)

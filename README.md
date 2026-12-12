@@ -156,7 +156,8 @@ emulator:
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
 | `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays |
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
-| `mod/test_power.py` | Why it last powered off: each power-off path saves its reason, shown on Setup > Version |
+| `mod/test_power.py` | Why it last powered off (every power-off path, shown on Setup > Version); no power-off after unplugging in PC camera mode, through the real routine |
+| `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 

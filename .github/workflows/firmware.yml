@@ -79,6 +79,9 @@ jobs:
       - name: Check - power-off reason
         run: python mod/test_power.py out/FW_full.bin
 
+      - name: Check - dashcam behaviours off
+        run: python mod/test_dashcam.py out/FW_full.bin
+
       - name: Check - layout audit (109 screens)
         run: python mod/audit.py out/FW_full.bin
 

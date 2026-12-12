@@ -107,3 +107,15 @@ races the way back to the live view (0x7018, whose handler 0x1F6D0 -> 0x13518 cl
 flag). Fix: `hk_pwrkey_up` (features/idle.c, hook at 0x1031A) restarts the count in the USB
 screens and for 10 s after; later the stock behaviour comes back. Tested through the real routine
 (mod/test_power.py: stock path reproduced at 32 scans, then gone with the fix).
+
+## Dashcam behaviours (mapped and turned off 2026-12-12, features/dashcam.c)
+
+| Behaviour | Where | What it did | Now |
+|---|---|---|---|
+| Loop recording | `0x1FB1C`, setting 0x23 (minutes, 0 off: factory, no menu) | card full: delete the oldest MOVI#### (not photos, not protected) | its setting read (0x1FB24) says off: the recording stops |
+| Timed delete ("Step Delete") | `0x1FF78`, storage task timer (messages at 0x221DE / 0x221F6) | free space under a threshold: delete the oldest video | its free-space read (0x1FFA6) says plenty |
+| HDMI unplug | `0x10769` debounced, `0x107F8` | sends 0x703C (UI back to the screen) then powers off | power-off skipped |
+| Parking mode | `0x144D2` -> `0x38389(level)`, level = setting 0x0D; chip type 0x15C670 (0 none) | G-sensor armed to wake the device on a bump | level 0 (interrupts off) |
+| Auto-record at power-on | `0xFE20` (power line low + wake flag 0x16E3B0) -> 0x7007 | records after a bump wake | wake flag read (0xFE32) says no |
+| Reverse camera | `0x10510`: GPIO 0x45 (rear sensor), 0x44 (reverse gear) | switches the display | not polled (0x1097A) |
+| Kept | low battery shutdown, auto power off (setting), G-sensor "time over" power off (only after a wake, now never) | | |

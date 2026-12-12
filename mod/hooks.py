@@ -56,7 +56,13 @@ SYSTEM = [
     (0x1c4b4, 0xf300, "hk_remote_rec"),
     (0x1c4be, 0xf148, "hk_remote_down"),
     (0x13420, 0x1bd9c, "hk_usb_menu"),
-    (0x1031a, 0xf3cc, "hk_pwrkey_up"),     # "power removed" in USB mode: not right after unplugging (features/idle.c)     # USB menu / USB mode loop: no overlays, front keys work
+    (0x1031a, 0xf3cc, "hk_pwrkey_up"),
+    (0x1fb24, 0x124fc, "hk_cyc_setting"),  # dashcam behaviours off (features/dashcam.c): loop-delete
+    (0x1ffa6, 0x5a668, "hk_autodel_free"), #   timed delete of the oldest video
+    (0x107f8, 0x14354, "hk_hdmi_out_off"), #   HDMI unplugged: back to the screen, no power off
+    (0x144d2, 0x38388, "hk_park"),         #   parking mode (G-sensor wake) never armed
+    (0x0fe32, 0x3790c, "hk_gsensor_woke"), #   no recording at power-on after a G-sensor wake
+    (0x1097a, 0x10510, "hk_rear_poll"),    #   reverse camera not polled     # "power removed" in USB mode: not right after unplugging (features/idle.c)     # USB menu / USB mode loop: no overlays, front keys work
     (0x22968, 0x2268c, "hk_uvc_start"),    # PC camera streaming starts (UVC task)
     (0x22952, 0x2272c, "hk_uvc_stop"),     # ... stops
     (0x22b2a, 0x2272c, "hk_uvc_stop"),
@@ -118,7 +124,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

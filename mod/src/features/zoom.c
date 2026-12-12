@@ -8,12 +8,13 @@
  *  - Steps written into the running job are ignored.
  *  - Re-running the whole set-up (message 0x65000000) while the preview runs froze the device.
  * So the new steps are put in at a frame boundary, from inside the scaler's own interrupt:
- *   A: clear the run bit (+0x00 bit 0), write steps / starts, set it again (works: device,
- *      2026-12-11, every level);
- *   B: the same with a reset pulse (bit 2) in between and every register written back.
- * A is used. Safety: before the first change the setting is saved to flash as "A hung", and
- * set to "A works" once frames keep coming; if frames stop after a change, the key task puts
- * the firmware's values back and starts the channel, and B is used from then on (B hanging too:
+ *   A: clear the run bit (+0x00 bit 0), write steps / starts, set it again (zoomed on the
+ *      device, 2026-12-11, but after a few zooms left black lines, even back at 1x);
+ *   B: the same with a reset pulse (bit 2) in between and every register written back, as
+ *      the firmware itself always does (0x54F3C stop = run off + reset).
+ * B is used. Safety: before the first change the setting is saved to flash as "B hung", and
+ * set to "B works" once frames keep coming; if frames stop after a change, the key task puts
+ * the firmware's values back and starts the channel, and A is used from then on (A hanging too:
  * "Zoom not available"). So a hard hang + restart never repeats the same way. (An automatic check
  * comparing the picture before / after gave false "no" on the device and was removed.)
  * Photos and videos use other jobs: never touched. Not while recording. CFG_ZOOM: 0 on, 1 off. */
@@ -49,7 +50,8 @@ static isr_t orig_cb[2];
 static volatile uint32_t cur_z = 1000;        /* level the scaler runs */
 static volatile uint32_t req_z = 1000;        /* level to put in at the next frame boundary */
 static volatile uint8_t req_way;              /* 1 A, 2 B */
-static volatile uint32_t applied_t, applied_frames, isr_count;
+static volatile uint32_t applied_t, applied_isr, isr_count;  /* applied_t != 0: watching */
+static uint32_t seen_isr, seen_t;             /* watchdog: last interrupt count it saw, and when */
 
 static int preview_size(uint32_t w, uint32_t h) { return w == FB_W && (h == FB_H || h == 608); }
 
@@ -63,6 +65,19 @@ uint32_t hk_ps_steps(uint32_t ch, uint32_t fx, uint32_t out_w, uint32_t fy, uint
     return fw_steps(ch, fx, out_w, fy, out_h);
 }
 
+/* stop + reset with every register kept (the reset may clear them) */
+static void stop_reset(volatile uint32_t *r)
+{
+    uint32_t keep[0x78 / 4], ie = r[0x80 / 4];
+    for (int i = 1; i < 0x78 / 4; i++) keep[i] = r[i];
+    uint32_t c = r[0] & ~1u;
+    r[0] = c;                                    /* stop */
+    r[0] = c | 4;                                /* reset */
+    r[0] = c;
+    for (int i = 1; i < 0x78 / 4; i++) r[i] = keep[i];
+    r[0x80 / 4] = ie;
+}
+
 static void apply(uint32_t z, uint32_t way)
 {
     volatile uint32_t *r = SCR(job_ch);
@@ -71,12 +86,11 @@ static void apply(uint32_t z, uint32_t way)
     uint32_t sx = (b_fx * b_ow - zx * b_ow) / 2 & ~0xffffu;    /* keep the 1x centre */
     uint32_t sy = (b_fy * b_oh - zy * b_oh) / 2 & ~0xffffu;
     if (way == 2) {
-        uint32_t keep[0x64 / 4];
-        for (int i = 1; i < 0x64 / 4; i++) keep[i] = r[i];
-        uint32_t c = r[0] & ~1u;
-        r[0] = c | 4;                            /* reset pulse */
-        r[0] = c;
-        for (int i = 1; i < 0x64 / 4; i++) r[i] = keep[i];
+        /* the firmware's own way: it never restarts a stopped channel without a reset
+         * (0x54F3C: stop = clear run + reset; every start goes through the set-up, which resets
+         * first, 0x54A20). Without it the scaler could restart partway into a frame: black
+         * lines that stayed even at 1x, after a few zooms (device, 2026-12-12). */
+        stop_reset(r);
     } else {
         r[0] &= ~1u;                             /* stop */
     }
@@ -106,8 +120,8 @@ static void boundary(uint32_t ch)
         if (cur_z == 1000) b_34 = SCR(ch)[0x34 / 4];   /* still the firmware's own values */
         apply(req_z, req_way);
         cur_z = req_z;
-        applied_t = sys_ticks();
-        applied_frames = sys_frames();
+        applied_isr = isr_count;
+        applied_t = sys_ticks() | 1;
     }
 }
 static void ps_isr0(uint32_t st) { if (orig_cb[0]) orig_cb[0](st); boundary(0); }
@@ -123,27 +137,36 @@ uint32_t hk_ps_cb(uint32_t ch, uint32_t fn)
 
 static volatile uint8_t trying;               /* way being used for the first time (1 A, 2 B) */
 
-/* key task, every scan: if frames stop after a change, put the firmware's values back */
+/* key task, every scan: after every change (back to 1x too: the device froze there with
+ * black lines), if the scaler's interrupts stop, put the firmware's values back */
 void zoom_watchdog(void)
 {
-    if (cur_z == 1000 || job_ch > 1 || !applied_t) return;
-    if (sys_frames() == applied_frames && sys_ticks() - applied_t > 600) {
+    if (!applied_t || job_ch > 1) return;
+    uint32_t now = sys_ticks(), n = isr_count;
+    if (n != seen_isr || seen_t == 0) {
+        seen_isr = n; seen_t = now | 1;
+        if (n - applied_isr > 30) applied_t = seen_t = 0;    /* frames kept coming: done */
+        return;
+    }
+    if (now - seen_t > 600) {
         volatile uint32_t *r = SCR(job_ch);
-        r[0] &= ~1u;
+        stop_reset(r);
         r[0x10 / 4] = b_fx; r[0x14 / 4] = b_fy; r[0x18 / 4] = 0; r[0x1c / 4] = 0;
         r[0x34 / 4] = b_34;
         r[0] |= 1;
+        level = 0;
         cur_z = req_z = 1000;
-        applied_t = 0;
+        applied_t = seen_t = 0;
         uint8_t w = cfg_get(CFG_ZWAY);
-        cfg_set(CFG_ZWAY, (uint8_t)((trying == 1 || w == 1 || w == 0) ? 4 : 3));  /* A hung: B; B hung: none */
+        cfg_set(CFG_ZWAY, (uint8_t)((trying == 2 || w == 2 || w == 0) ? 4 : 3));  /* B hung: A; A hung: none */
         trying = 0;
     }
 }
 
 /* ------------------------------------------------------------------ is it working? */
-/* CFG_ZWAY: 0 not used yet (A), 1 A works, 2 B works, 3 B hung too (none), 4 A hung (use B) */
-static uint32_t way(void) { uint8_t w = cfg_get(CFG_ZWAY); return w == 3 ? 0 : (w == 2 || w == 4) ? 2 : 1; }
+/* CFG_ZWAY: 0 not used yet (B), 2 B works, 4 B hung (use A), 1 A works, 3 A hung too (none).
+ * B (with the reset) first: A alone zoomed on the device but sometimes left black lines. */
+static uint32_t way(void) { uint8_t w = cfg_get(CFG_ZWAY); return w == 3 ? 0 : (w == 0 || w == 2) ? 2 : 1; }
 int way_ok(void) { return cfg_get(CFG_ZWAY) != 3; }
 
 static uint32_t wanted(void)
@@ -177,13 +200,13 @@ static void frame(uint16_t *fb, int state)
              * moves on to the next way */
             cfg_set(CFG_ZWAY, w == 0 ? 4 : 3);
             fw_cfg_save(0, 0, 0, 0);
-            trying = w == 0 ? 1 : 2;
+            trying = w == 0 ? 2 : 1;
         }
         req_way = (uint8_t)(trying ? trying : way());
         req_z = want;
     }
     /* frames keep coming after the change: this way works */
-    if (trying && cur_z != 1000 && sys_frames() - applied_frames > 30) {
+    if (trying && cur_z != 1000 && isr_count - applied_isr > 30) {
         cfg_set(CFG_ZWAY, trying);
         trying = 0;
     }

@@ -22,7 +22,8 @@ enum {
     CFG_ZWAY_OLD3 = 15, /* (zoom way, third version: the zoom-out freeze marked way A) unused */
     CFG_ZWAY_OLD4 = 16, /* (zoom way, fourth version: 3x zoom-out may have marked way A) unused */
     CFG_ZWAY_OLD5 = 17, /* (zoom way, fifth version: filter left on, may have marked way A) unused */
-    CFG_ZWAY = 18,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
+    CFG_ZWAY_OLD6 = 18, /* (zoom way, sixth version: A first) unused */
+    CFG_ZWAY = 19,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */

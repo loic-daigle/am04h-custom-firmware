@@ -4,8 +4,9 @@
 The real preview set-up (0x88C1) runs, so our hooks learn the job and put their interrupt in
 front of the firmware's; the interrupt is raised through the real dispatcher 0x548E9. The camera
 picture is made from a large board image through the scaler registers the simulated hardware
-has taken (on a run bit 0 -> 1, as way A needs; the device zoomed with it). Also: the flash
-save before a way is used, a hang undone by the key task, and way B used after that.
+has taken (on a run bit 0 -> 1). A restart without a reset in between (the firmware never does
+that) is flagged. Also: the flash save before a way is used, a hang undone by the key task, and
+way A used after that.
 
     python mod/test_zoom.py out/FW_full.bin"""
 import os, sys, struct
@@ -46,7 +47,7 @@ def run(kind):
         u.mem_write(TICK, struct.pack('<I', (t + dt) & 0xffffffff))
     u.mem_write(0x16e594 + 0x18, struct.pack('<II', 1920, 1080))
     saves = []
-    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 18, 1)[0]) or 0)   # config to flash
+    s.stub(0x12874, lambda uc: saves.append(uc.mem_read(0x193b6c + 0x180 + 8 + 19, 1)[0]) or 0)   # config to flash
     lv.saves = saves
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
@@ -54,6 +55,8 @@ def run(kind):
     hw["outside"] = []
     hw["over"] = []
     hw["f34"] = []
+    hw["dirty"] = False
+    hw["midframe"] = []
     def on_write(uc, access, addr, size, value, ud):    # the simulated hardware
         if SC + 0x10 <= addr <= SC + 0x1c:                 # window inside the picture after each write?
             r = {o: struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24)}
@@ -66,6 +69,11 @@ def run(kind):
             return
         if value & 4:
             hw["reset"] = True
+            hw["dirty"] = False
+        if not value & 1 and hw["prev0"] & 1:
+            hw["dirty"] = True                             # stopped while a frame runs (continuous mode)
+        if value & 1 and not hw["prev0"] & 1 and hw["dirty"]:
+            hw["midframe"].append(hex(value))              # restarted without a reset: the firmware never does
         rising = value & 1 and not hw["prev0"] & 1
         hw["prev0"] = value
         if rising and (kind == "A" or (kind == "B" and hw["reset"])):
@@ -93,7 +101,7 @@ def run(kind):
             lv.show(1)
             tick(33)
             irq()                                          # frame done: the scaler's interrupt
-    def zway(): return s.call(syms["cfg_get"] | 1, 18)
+    def zway(): return s.call(syms["cfg_get"] | 1, 19)
     return lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq
 
 
@@ -107,11 +115,11 @@ check(cb != 0x8569 and cb & 1, f"our interrupt is in front of the firmware's ({c
 frames(3)
 check(lv.orig_seen[-3:] == [0x10] * 3, f"every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
 lv.key(5); frames(3)
-check(lv.saves[:1] == [4], f"before the first change, 'way A hung' is saved to flash ({lv.saves})")
+check(lv.saves[:1] == [4], f"before the first change, 'way B hung' is saved to flash ({lv.saves})")
 fx = hw["latched"][0]
 check(abs(fx * 1875 / 1000 - base[0]) < 64 and hw["latched"][2] > 0, f"UP: the picture is zoomed 1.9x at the next frame (step {fx / 65536:.3f})")
 frames(32)
-check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway()})")
+check(zway() == 2, f"frames keep coming: way B (the firmware's reset) marked as working (CFG_ZWAY {zway()})")
 for _ in range(4):
     lv.key(5); frames(2)
 fx, fy = hw["latched"][:2]
@@ -133,6 +141,7 @@ bad = [(hex(st), hex(f)) for st, f in hw["f34"] if f != (fw34 if st > 0x10000 el
 check(fw34 != 0 and any(st > 0x10000 for st, f in hw["f34"]) and any(st <= 0x10000 for st, f in hw["f34"]),
       f"the firmware's set-up turns the downscale filter on at 1x (+0x34 = {fw34:#x}); both kinds of step seen")
 check(bad == [], f"the filter is always what the firmware's set-up uses for that step: off at 1.0 or below ({bad[:2]})")
+check(hw["midframe"] == [], f"the scaler is never restarted without a reset, as the firmware does (stays out of a half-run frame) ({hw['midframe'][:1]})")
 check(hw["over"] == [], f"the scaler is never asked for more than 2x enlargement ({hw['over'][:1]})")
 check(hw["outside"] == [], f"in and out, the window never leaves the sensor picture, even between two writes ({hw['outside'][:1]})")
 
@@ -144,14 +153,38 @@ frames(3)
 lv.key(5)
 lv.show(1); tick(33); irq()                              # the change is made at this boundary
 check(rd(0x10) < base[0], "hang test: the change was written")
+s.call(syms["zoom_watchdog"] | 1)
 tick(700)                                                  # ...and no frame since
 s.call(syms["zoom_watchdog"] | 1)
 check(rd(0x10) == base[0] and rd(0x18) == 0 and rd(0) & 1, "hang: firmware's values back and the channel running")
-check(zway() == 4, f"hang with way A: way B is used next (CFG_ZWAY {zway()})")
+check(zway() == 4, f"hang with way B: way A is used next (CFG_ZWAY {zway()})")
 frames(3)
 lv.key(5); frames(3)
-check(lv.saves[-1:] == [3] and hw["latched"][0] < base[0], f"next change: 'B hung' saved first, then zoomed with B ({lv.saves})")
+check(lv.saves[-1:] == [3] and hw["latched"][0] < base[0], f"next change: 'A hung' saved first, then zoomed with A ({lv.saves})")
 frames(32)
-check(zway() == 2, f"frames keep coming: way B marked as working (CFG_ZWAY {zway()})")
+check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway()})")
+
+# the device froze with black lines right after going back to 1x: the watchdog covers that too
+lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
+base = hw["latched"]
+frames(3)
+lv.key(5); frames(3)
+for _ in range(40):
+    frames(1); s.call(syms["zoom_watchdog"] | 1)
+check(zway() == 2, f"1x hang test: zoomed, way B working (CFG_ZWAY {zway()})")
+lv.key(4)
+lv.show(1); tick(33); irq()                              # back to 1x at this boundary
+check(rd(0x10) == base[0], "1x hang test: back to 1x written")
+s.call(syms["zoom_watchdog"] | 1)
+u.mem_write(SC, struct.pack('<I', rd(0) & ~1))           # ...and the scaler is stuck (no interrupts)
+tick(700)
+s.call(syms["zoom_watchdog"] | 1)
+check(rd(0) & 1 and rd(0x10) == base[0] and rd(0x18) == 0, "freeze right after going back to 1x: the key task restarts the scaler with the firmware's values")
+check(zway() == 4, f"...and way A is used next (CFG_ZWAY {zway()})")
+frames(3); n = len(hw["f34"])
+for _ in range(40):
+    frames(1); s.call(syms["zoom_watchdog"] | 1)
+check(zway() == 4 and zoom(s, syms) == 1000, "no false alarm while frames keep coming at 1x")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

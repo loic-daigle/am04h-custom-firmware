@@ -55,3 +55,19 @@ void idle_activity(int how)
     else if (how == IDLE_WAKE_TASK) KEYS_SEEN = 3;        /* the idle task turns the screen back on */
 }
 
+/* Unplugging in PC camera / USB mode powered the device off about 1 s after it went back to the
+ * live view (traced on the device with the power-off recorder: "power key"). In USB mode
+ * (0x1936E1 set) the peripheral task 0x10075 watches the power line (GPIO 0x1D, shared with the
+ * power key); once it is gone, a counter (KTAB+0xAC) climbs every scan and past 0x20 (~1 s)
+ * 0xF3CC sends "Power key OFF" (0x7006): the dashcam's "power removed: shut down". It races the
+ * way back to the live view, whose handler of 0x7018 (0x1F6D0 -> 0x13518) clears the USB-mode flag
+ * and ends that path. A key press cannot reach it (the line is low: no cable, key not pressed).
+ * So in the USB screens and for 10 s after: start the count again instead. Past that the stock
+ * behaviour comes back, so the device can never be left on in that state. */
+#define fw_pwrkey_up ((uint32_t (*)(volatile uint16_t *))0xf3cd)
+uint32_t hk_pwrkey_up(volatile uint16_t *held)
+{
+    uint32_t left = sys_usb_left();
+    if (sys_usb_menu() || (left && sys_ticks() - left < 10000)) { *held = 0; return 0; }
+    return fw_pwrkey_up(held);
+}

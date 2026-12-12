@@ -99,12 +99,11 @@ Everything ends in the power-off routine `0x14355`. Its callers:
 | `0x12FB2` | end of a firmware update | |
 | `0x1C272`, `0x1DF4E` | not identified yet | |
 
-Unplugging in PC camera mode: the peripheral task sees VBUS (GPIO 0x1D) gone for a few scans
-(`0x1014E`, counter KTAB+0xB2) and posts 0x7018, which takes the video state back to the
-preview; about 1 s later the device powers off. Ruled out on reading the code:
-- auto power off: `0xFC4E` zeroes the idle counter whenever the power state (KTAB+0x1C) changes,
-  and USB mode (0x1936E1) skips the auto-off check;
-- G-sensor timer: only when the device was woken by the G-sensor (`0x1360C()` == 2).
-Possible: low battery, but only with the battery level already at 0 (`0xF4E8`: level from the
-average of 4 samples; then 4 samples in a row under 0x842 start the countdown, sent once).
-The device records the real cause on Setup > Version (features/offlog.c); fix once it is known.
+Unplugging in PC camera mode (**found and fixed, 2026-12-12**): the recorder showed "power key".
+In USB mode (0x1936E1 set) the peripheral task 0x10075 watches the power line (GPIO 0x1D, shared
+with the power key). Once the line is gone (state 0x1936E8 = 2), KTAB+0xAC climbs every scan and
+past 0x20 (~1 s) `0xF3CC` sends "Power key OFF": the dashcam's "power removed: shut down". It
+races the way back to the live view (0x7018, whose handler 0x1F6D0 -> 0x13518 clears the USB-mode
+flag). Fix: `hk_pwrkey_up` (features/idle.c, hook at 0x1031A) restarts the count in the USB
+screens and for 10 s after; later the stock behaviour comes back. Tested through the real routine
+(mod/test_power.py: stock path reproduced at 32 scans, then gone with the fix).

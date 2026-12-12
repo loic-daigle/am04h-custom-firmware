@@ -51,7 +51,15 @@ def run(kind):
     lv.state(0x100); lv.cfg(11, 0)
     s.call(0x88c1, 0, 0, 2, 0, 0, 0x400, 0x258)         # the display task's preview set-up
     hw = {"latched": (rd(0x10), rd(0x14), rd(0x18), rd(0x1c)), "reset": False, "prev0": rd(0)}
+    hw["outside"] = []
     def on_write(uc, access, addr, size, value, ud):    # the simulated hardware
+        if SC + 0x10 <= addr <= SC + 0x1c:                 # window inside the picture after each write?
+            r = {o: struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x08, 0x0c, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x24)}
+            r[addr - SC] = value
+            for st, so, sz, iz in ((0x10, 0x18, 0x08, 0x20), (0x14, 0x1c, 0x0c, 0x24)):
+                if r[so] + r[st] * ((r[sz] & 0x1fff) + 1) > (((r[iz] & 0x1fff) + 1) << 16) + 0x10000:
+                    hw["outside"].append((hex(addr), {hex(k): hex(v) for k, v in r.items()}))
+            return
         if addr != SC:
             return
         if value & 4:
@@ -61,7 +69,7 @@ def run(kind):
         if rising and (kind == "A" or (kind == "B" and hw["reset"])):
             hw["latched"] = tuple(struct.unpack('<I', bytes(uc.mem_read(SC + o, 4)))[0] for o in (0x10, 0x14, 0x18, 0x1c))
             hw["reset"] = False
-    u.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=SC, end=SC + 3)
+    u.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=SC, end=SC + 0x24)
     cb = struct.unpack('<I', bytes(u.mem_read(0x18ad84 + 0x10, 4)))[0]
     orig_seen = []
     s.stub(0x8568, lambda uc: orig_seen.append(uc.reg_read(UC_ARM_REG_R0)) or 0)   # the firmware's handler
@@ -113,6 +121,8 @@ lv.u.mem_write(0x16a3a8, b"\x00")
 for _ in range(5): lv.key(4)
 frames(3)
 check(hw["latched"] == base and zoom(s, syms) == 1000, "DOWN to 1x: the firmware's values")
+lv.key(5); frames(2); lv.key(5); frames(2); lv.key(5); frames(2); lv.key(4); frames(2); lv.key(4); frames(2); lv.key(4); frames(2)
+check(hw["outside"] == [], f"in and out, the window never leaves the sensor picture, even between two writes ({hw['outside'][:1]})")
 
 # kind B hardware (A has no effect) is not detected any more: the device showed A works
 # a hang after a change: frames stop, the key task puts the firmware's values back

@@ -76,7 +76,13 @@ static void apply(uint32_t z, uint32_t way)
     } else {
         r[0] &= ~1u;                             /* stop */
     }
-    r[0x10 / 4] = zx; r[0x14 / 4] = zy; r[0x18 / 4] = sx; r[0x1c / 4] = sy;
+    /* the window must stay inside the sensor picture after every single write (the device froze
+     * with black lines when zooming out: larger steps were written while the start was still the
+     * zoomed one): zooming out, move the start first; zooming in, shrink the steps first */
+    if (zx > r[0x10 / 4]) { r[0x18 / 4] = sx; r[0x10 / 4] = zx; }
+    else                  { r[0x10 / 4] = zx; r[0x18 / 4] = sx; }
+    if (zy > r[0x14 / 4]) { r[0x1c / 4] = sy; r[0x14 / 4] = zy; }
+    else                  { r[0x14 / 4] = zy; r[0x1c / 4] = sy; }
     r[0] |= 1;                                   /* run */
 }
 

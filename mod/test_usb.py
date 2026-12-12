@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """test_usb.py - USB a second time without restarting (features/usbfix.c, features/idle.c):
 the PC camera's bus-event handler never arms the watchdog on "suspend", the default handler is
-back when the session ends, and the USB screen never gets frame address 0.
+back when the session ends, the USB screen never gets frame address 0, and starting the controller
+on cable in never waits forever (the firmware's own PHY recovery first, then "start failed").
 
     python mod/test_usb.py out/FW_full.bin"""
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from live import Live  # noqa: E402
-from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE  # noqa: E402
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_READ  # noqa: E402
 
 fails = 0
 def check(ok, what):
@@ -67,7 +68,37 @@ u.mem_write(0x169dec, b"\0" * 20)                      # every frame in use
 slept = []
 s.stub(0x48290, lambda uc: slept.append(1) or 0)
 f = s.call(syms["hk_usb_frame"] | 1, 0x169dec, max_insn=200_000_000)
-check(f != 0 and f == pool[0] and len(slept) >= 1000, f"pool empty: waits ~2 s, then a pool frame, never 0 ({f:#x}, {len(slept)} waits)")
+check(f == 0x1800000 == pool[0] and len(slept) >= 1000, f"pool empty: waits ~2 s, then a pool frame, never 0 ({f:#x}, {len(slept)} waits)")
+
+
+# starting the controller on cable in (0x223DC): never waits forever
+USBC = 0xd1100080
+def start_case(finishes):
+    """finishes: None = the reset never completes; False = only after the PHY recovery; True = at once"""
+    lv, u, s, syms, wd = fresh()
+    try:
+        u.mem_map(0xd1100000, 0x1000)
+    except Exception:
+        pass
+    ok = [finishes is True]
+    started, steps = [], []
+    s.stub(0x57d70, lambda uc: started.append(1) or 0x55)   # the firmware's start (past its own reset)
+    s.stub(0xffec, lambda uc: steps.append("phy reset") or 0)
+    s.stub(0x22b44, lambda uc: steps.append("phy on") or ok.__setitem__(0, finishes is not None) or 0)
+    s.stub(0x46454, lambda uc: 0)                             # sleep
+    def on_read(uc, acc, a, sz, v, d):                        # the hardware clears its reset bit
+        cur = struct.unpack('<I', bytes(uc.mem_read(USBC, 4)))[0]
+        if ok[0] and cur & 0x40000:
+            uc.mem_write(USBC, struct.pack('<I', cur & ~0x40000))
+    u.hook_add(UC_HOOK_MEM_READ, on_read, begin=USBC, end=USBC + 3)
+    return s.call(syms["hk_usb_start"] | 1, max_insn=50_000_000), started, steps
+
+r, started, steps = start_case(True)
+check(r == 0x55 and started == [1] and steps == [], f"controller resets normally: the firmware's start runs at once ({r:#x})")
+r, started, steps = start_case(False)
+check(r == 0x55 and started == [1] and steps == ["phy reset", "phy on"], f"reset stuck (after a session): the firmware's own recovery, then it starts ({steps})")
+r, started, steps = start_case(None)
+check(r == 0xffffffff and not started and len(steps) == 6, f"reset never finishes: 3 recoveries, then 'start failed' (handled by the firmware), no endless wait ({r:#x})")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

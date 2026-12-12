@@ -31,20 +31,44 @@ def files_present(u):
     u.mem_write(0x16a744, struct.pack('<H', 0))
     u.mem_write(0x16a744 + 4, struct.pack('<H', 0xffff))
 
-# 1. card full while recording, loop setting on: 0x1FB1C(bytes needed)
+# 1. a new video file asks for room for a whole segment (0x1FB1C, from four places)
+def bl_target(u, at):
+    h, l = struct.unpack('<HH', bytes(u.mem_read(at, 4)))
+    S = (h >> 10) & 1; imm10 = h & 0x3ff; J1 = (l >> 13) & 1; J2 = (l >> 11) & 1; imm11 = l & 0x7ff
+    I1 = 1 - (J1 ^ S); I2 = 1 - (J2 ^ S)
+    off = (S << 24) | (I1 << 23) | (I2 << 22) | (imm10 << 12) | (imm11 << 1)
+    if S: off -= 1 << 25
+    return at + 4 + off
 lv, u, s, syms = fresh()
-u.mem_write(CFG + 0x23, b"\x01")                       # loop recording 1 min (not in any menu)
-files_present(u)
-deleted = []
-s.stub(0x5a668, lambda uc: 0)                          # free space: 0 (r1 is 0 too)
-s.stub(0x5a8e8, lambda uc: (uc.mem_write(uc.reg_read(__import__("unicorn").arm_const.UC_ARM_REG_R1), b"\0\0"), 0)[1])  # stat: plain file
-s.stub(0x5a974, lambda uc: deleted.append(1) or 0)    # unlink
-s.stub(0x13064, lambda uc: 0)                          # "card full" icon
-r = s.call(0x1fb1d, 64 << 20)
-ok, what = want(not deleted and r == 0xffffffff,
-                f"card full, loop setting on: nothing deleted, the recording stops (returns {r:#x})",
-                f"stock: card full, loop setting on: old videos deleted ({len(deleted)} unlink calls)")
-check(ok if not STOCK else bool(deleted), what)
+if STOCK:
+    u.mem_write(CFG + 0x23, b"\x01")                   # loop recording on
+    files_present(u)
+    deleted = []
+    s.stub(0x5a668, lambda uc: 0)
+    s.stub(0x5a8e8, lambda uc: (uc.mem_write(uc.reg_read(__import__("unicorn").arm_const.UC_ARM_REG_R1), b"\0\0"), 0)[1])
+    s.stub(0x5a974, lambda uc: deleted.append(1) or 0)
+    s.stub(0x13064, lambda uc: 0)
+    s.call(0x1fb1d, 64 << 20)
+    check(bool(deleted), f"stock: not enough room for a segment, loop on: old videos deleted ({len(deleted)})")
+else:
+    sites = [bl_target(u, a) for a in (0x20582, 0x20a02, 0x20b02, 0x20b14)]
+    check(all(t == (syms["hk_room"] & ~1) for t in sites), "all four 'make room' calls go to the plain room check (the deleter is never called)")
+    free = [0]
+    def ret_free(uc):
+        uc.reg_write(__import__("unicorn").arm_const.UC_ARM_REG_R1, free[0] >> 32)
+        return free[0] & 0xffffffff
+    s.stub(0x5a668, ret_free)
+    icon = []
+    s.stub(0x13064, lambda uc: icon.append(1) or 0)
+    need = 1800 << 20                                    # a 10-minute segment and reserve
+    free[0] = 500 << 20
+    r = s.call(syms["hk_room"] | 1, need)
+    check(r == 0 and not icon, f"500 MB free, segment needs 1.8 GB: records (the old 'off' path stopped after 2 s) ({r:#x})")
+    free[0] = 3 << 30
+    check(s.call(syms["hk_room"] | 1, need) == 0, "plenty free: records")
+    free[0] = 20 << 20
+    r = s.call(syms["hk_room"] | 1, need)
+    check(r == 0xffffffff and icon, f"20 MB free: refuses with the card-full icon, deletes nothing ({r:#x})")
 
 # 2. the storage task's timed deleter 0x1FF78
 lv, u, s, syms = fresh()

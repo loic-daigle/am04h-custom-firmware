@@ -293,3 +293,18 @@ void cfg_set(int i, uint8_t v)
     MCFG[5] = sum();
     FW_CFG_DIRTY = 1;
 }
+
+/* (features/usbfix.c explains this one: SD card mode, then replug) */
+/* 0x133F8: a free frame for the USB screen */
+#define fw_take_frame ((uint32_t (*)(uint32_t))0x6c91)
+#define fw_sleep ((uint32_t (*)(uint32_t))0x48291)
+#define POOL_FRAME0 0x1800000u                /* the pool's first frame (fixed at boot) */
+uint32_t hk_usb_frame(uint32_t pool)
+{
+    for (int i = 0; i < 2000; i++) {
+        uint32_t f = fw_take_frame(pool);
+        if (f) return f;
+        fw_sleep(1);
+    }
+    return POOL_FRAME0;                          /* never 0 */
+}

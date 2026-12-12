@@ -2,10 +2,15 @@
  * microscope. Each hook changes one call, and only to what the firmware already does in a
  * normal case. Mapped 2026-12-12, docs/own_logic.md.
  *
- *  - Loop recording deletes the oldest videos (MOVI####, never photos or protected files) when
- *    the card is full: 0x1FB1C, only with the loop setting (settings 0x23, 0 = off, the factory
- *    value, not in any menu) on. Its read of that setting (0x1FB24) says off: a full card stops
- *    the recording, as it does today.
+ *  - Every new video file first asks 0x1FB1C for room for a whole segment plus a reserve
+ *    ((+0x2EC + +0x2F0) MB). If that much is not free, it deletes the oldest videos (MOVI####,
+ *    not photos or protected files) with loop recording on (settings 0x23), and refuses with it
+ *    off. Both are wrong here: the first deleted videos, the second (the first version of this
+ *    file, which forced "off") stopped every recording after 2-3 s on a card with less free
+ *    space than a segment (device, 2026-12-12). The four calls (0x20582, 0x20A02, 0x20B02,
+ *    0x20B14) now get a plain check: record if 64 MB (or the whole need, if smaller) is free.
+ *    Nothing is ever deleted; the recorder stops by itself when the card really fills
+ *    ("Video Record Stop [NO free space]").
  *  - A second deleter runs from the storage task's timer (0x1FF78, "Step Delete"): below a free
  *    space threshold it deletes the oldest video. Its free-space read (0x1FFA6) says plenty: it
  *    takes its normal "enough room" path. (The recorder checks free space on its own.)
@@ -22,7 +27,16 @@
  *    not polled (same as a stable pin, which is what the device shows today). */
 #include "mod.h"
 
-uint32_t hk_cyc_setting(void) { return 0; }                              /* 0x1FB24 */
+#define fw_card_free ((uint64_t (*)(int))0x5a669)
+#define fw_status_icon ((void (*)(uint32_t, uint32_t))0x13065)
+#define ROOM_MIN (64u << 20)
+uint32_t hk_room(uint32_t need)                                          /* the four 0x1FB1C calls */
+{
+    uint32_t want = need < ROOM_MIN ? need : ROOM_MIN;
+    if (fw_card_free(2) >= want) return 0;
+    fw_status_icon(0x99, 0xffff);                 /* "card full", as 0x1FB1C does */
+    return 0xffffffffu;
+}
 uint64_t hk_autodel_free(int drive) { (void)drive; return 1ull << 40; }  /* 0x1FFA6: 1 TB free */
 uint32_t hk_hdmi_out_off(void) { return 0; }                             /* 0x107F8 */
 #define fw_park ((uint32_t (*)(uint32_t))0x38389)

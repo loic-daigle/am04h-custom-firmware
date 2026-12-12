@@ -63,7 +63,10 @@ SYSTEM = [
     (0x41eb6, 0x3e940, "hk_uvc_set_events"),  # USB again without restarting (features/usbfix.c)
     (0x133f8, 0x6c90, "hk_usb_frame"),
     (0x223dc, 0x57d70, "hk_usb_start"),
-    (0x1fb24, 0x124fc, "hk_cyc_setting"),  # dashcam behaviours off (features/dashcam.c): loop-delete
+    (0x20582, 0x1fb1c, "hk_room"),         # dashcam behaviours off (features/dashcam.c): room for a video
+    (0x20a02, 0x1fb1c, "hk_room"),         #   file without deleting old ones
+    (0x20b02, 0x1fb1c, "hk_room"),
+    (0x20b14, 0x1fb1c, "hk_room"),
     (0x1ffa6, 0x5a668, "hk_autodel_free"), #   timed delete of the oldest video
     (0x107f8, 0x14354, "hk_hdmi_out_off"), #   HDMI unplugged: back to the screen, no power off
     (0x144d2, 0x38388, "hk_park"),         #   parking mode (G-sensor wake) never armed

@@ -117,7 +117,7 @@ first): stock still powers off at 32 scans, fixed build never.
 
 | Behaviour | Where | What it did | Now |
 |---|---|---|---|
-| Loop recording | `0x1FB1C`, setting 0x23 (minutes, 0 off: factory, no menu) | card full: delete the oldest MOVI#### (not photos, not protected) | its setting read (0x1FB24) says off: the recording stops |
+| Room for a new video | `0x1FB1C` from 0x20582 / 0x20A02 / 0x20B02 / 0x20B14, need = (+0x2EC + +0x2F0) MB; loop setting 0x23 | not enough free for a whole segment: delete the oldest MOVI#### (loop on) or refuse (loop off) | plain check: record if 64 MB (or the need) is free; the recorder stops itself when full. (First version forced 'off': recordings stopped after 2-3 s.) |
 | Timed delete ("Step Delete") | `0x1FF78`, storage task timer (messages at 0x221DE / 0x221F6) | free space under a threshold: delete the oldest video | its free-space read (0x1FFA6) says plenty |
 | HDMI unplug | `0x10769` debounced, `0x107F8` | sends 0x703C (UI back to the screen) then powers off | power-off skipped |
 | Parking mode | `0x144D2` -> `0x38389(level)`, level = setting 0x0D; chip type 0x15C670 (0 none) | G-sensor armed to wake the device on a bump | level 0 (interrupts off) |

@@ -17,14 +17,10 @@ enum {
     CFG_MOTION = 10,    /* motion in the picture counts as activity: 0 on, 1 off, 2 on + readout */
     CFG_ZOOM = 11,      /* UP/DOWN in the live view zoom: 0 on, 1 off */
     CFG_UVCQ = 12,      /* PC camera JPEG quality: 0 high (85), 1 stock, 2 max (95) */
-    CFG_ZWAY_OLD = 13,  /* (zoom way, first version: picture check) unused */
-    CFG_ZWAY_OLD2 = 14, /* (zoom way, second version: froze at 4x) unused */
-    CFG_ZWAY_OLD3 = 15, /* (zoom way, third version: the zoom-out freeze marked way A) unused */
-    CFG_ZWAY_OLD4 = 16, /* (zoom way, fourth version: 3x zoom-out may have marked way A) unused */
-    CFG_ZWAY_OLD5 = 17, /* (zoom way, fifth version: filter left on, may have marked way A) unused */
-    CFG_ZWAY_OLD6 = 18, /* (zoom way, sixth version: A first) unused */
-    CFG_ZWAY = 19,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
+    /* 13 - 18: earlier zoom settings, retired; may still hold old values on a device */
+    CFG_ZWAY = 19,      /* zoom: 0 never zoomed, 2 works, 3 hung (features/zoom.c) */
     CFG_LASTOFF = 20,   /* why the device last powered off (features/offlog.c), +0x80: right after USB */
+    CFG_LASTOFF_AT = 21,/* ... and the call site that powered it off, /2, two bytes (21, 22) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */

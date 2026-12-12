@@ -5,8 +5,8 @@ The real preview set-up (0x88C1) runs, so our hooks learn the job and put their 
 front of the firmware's; the interrupt is raised through the real dispatcher 0x548E9. The camera
 picture is made from a large board image through the scaler registers the simulated hardware
 has taken (on a run bit 0 -> 1). A restart without a reset in between (the firmware never does
-that) is flagged. Also: the flash save before a way is used, a hang undone by the key task, and
-way A used after that.
+that) is flagged. Also: the flash save before the first zoom, and a hang (zoomed, or right after
+going back to 1x) undone by the key task, zoom then not available.
 
     python mod/test_zoom.py out/FW_full.bin"""
 import os, sys, struct
@@ -115,11 +115,11 @@ check(cb != 0x8569 and cb & 1, f"our interrupt is in front of the firmware's ({c
 frames(3)
 check(lv.orig_seen[-3:] == [0x10] * 3, f"every frame, the firmware's own handler runs with its flags ({[hex(x) for x in lv.orig_seen[-3:]]})")
 lv.key(5); frames(3)
-check(lv.saves[:1] == [4], f"before the first change, 'way B hung' is saved to flash ({lv.saves})")
+check(lv.saves[:1] == [3], f"before the first zoom ever, 'hung' is saved to flash ({lv.saves})")
 fx = hw["latched"][0]
 check(abs(fx * 1875 / 1000 - base[0]) < 64 and hw["latched"][2] > 0, f"UP: the picture is zoomed 1.9x at the next frame (step {fx / 65536:.3f})")
 frames(32)
-check(zway() == 2, f"frames keep coming: way B (the firmware's reset) marked as working (CFG_ZWAY {zway()})")
+check(zway() == 2, f"frames keep coming: marked as working (CFG_ZWAY {zway()})")
 for _ in range(4):
     lv.key(5); frames(2)
 fx, fy = hw["latched"][:2]
@@ -145,7 +145,6 @@ check(hw["midframe"] == [], f"the scaler is never restarted without a reset, as 
 check(hw["over"] == [], f"the scaler is never asked for more than 2x enlargement ({hw['over'][:1]})")
 check(hw["outside"] == [], f"in and out, the window never leaves the sensor picture, even between two writes ({hw['outside'][:1]})")
 
-# kind B hardware (A has no effect) is not detected any more: the device showed A works
 # a hang after a change: frames stop, the key task puts the firmware's values back
 lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
 base = hw["latched"]
@@ -157,12 +156,12 @@ s.call(syms["zoom_watchdog"] | 1)
 tick(700)                                                  # ...and no frame since
 s.call(syms["zoom_watchdog"] | 1)
 check(rd(0x10) == base[0] and rd(0x18) == 0 and rd(0) & 1, "hang: firmware's values back and the channel running")
-check(zway() == 4, f"hang with way B: way A is used next (CFG_ZWAY {zway()})")
-frames(3)
-lv.key(5); frames(3)
-check(lv.saves[-1:] == [3] and hw["latched"][0] < base[0], f"next change: 'A hung' saved first, then zoomed with A ({lv.saves})")
-frames(32)
-check(zway() == 1, f"frames keep coming: way A marked as working (CFG_ZWAY {zway()})")
+check(zway() == 3 and zoom(s, syms) == 1000, f"hang: zoom marked not available (CFG_ZWAY {zway()})")
+frames(3); n = len(hw["f34"])
+lv.key(5); frames(5)
+check(len(hw["f34"]) == n and rd(0x10) == base[0], "after a hang, UP does not touch the scaler again")
+lv.cfg(19, 4); frames(2)
+check(zoom(s, syms) == 1000, "the earlier method's 'hung' (4) counts as hung too")
 
 # the device froze with black lines right after going back to 1x: the watchdog covers that too
 lv, u, s, syms, rd, hw, frames, zway, cb, tick, irq = run("A")
@@ -171,7 +170,7 @@ frames(3)
 lv.key(5); frames(3)
 for _ in range(40):
     frames(1); s.call(syms["zoom_watchdog"] | 1)
-check(zway() == 2, f"1x hang test: zoomed, way B working (CFG_ZWAY {zway()})")
+check(zway() == 2, f"1x hang test: zoomed, working (CFG_ZWAY {zway()})")
 lv.key(4)
 lv.show(1); tick(33); irq()                              # back to 1x at this boundary
 check(rd(0x10) == base[0], "1x hang test: back to 1x written")
@@ -180,11 +179,11 @@ u.mem_write(SC, struct.pack('<I', rd(0) & ~1))           # ...and the scaler is 
 tick(700)
 s.call(syms["zoom_watchdog"] | 1)
 check(rd(0) & 1 and rd(0x10) == base[0] and rd(0x18) == 0, "freeze right after going back to 1x: the key task restarts the scaler with the firmware's values")
-check(zway() == 4, f"...and way A is used next (CFG_ZWAY {zway()})")
+check(zway() == 3, f"...and zoom marked not available (CFG_ZWAY {zway()})")
 frames(3); n = len(hw["f34"])
 for _ in range(40):
     frames(1); s.call(syms["zoom_watchdog"] | 1)
-check(zway() == 4 and zoom(s, syms) == 1000, "no false alarm while frames keep coming at 1x")
+check(zway() == 3 and zoom(s, syms) == 1000, "nothing more happens while frames keep coming at 1x")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

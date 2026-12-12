@@ -20,7 +20,7 @@ through settings or narrow hooks (white balance, zoom, PC camera quality, settin
 | 3 | Live-view keys (**done**) | per-state handlers in `KTAB` (`0x16A38C`, 7 keys × 2 handler sets) | a key map table: what MODE / OK / UP / DOWN / camera / record do, short and long | medium; PC-testable, our wrappers already run first |
 | 4 | Remaining stock menu items (checked: stay stock actions) | date/time editor, language, format, default, version, playback delete / protect | everything in `setting_t`; one menu engine | medium; dialogs that erase data must keep their confirmation |
 | 5 | HDMI plug / unplug | GPIO 28 (`0x10769`) → messages 0x13000000 / 0x14000000, init `0x6F98`, uninit `0x6F04` | needed for native 720p HDMI (docs/video_outputs.md) | high; TV only |
-| 6 | Power key / power-off sequence | `0xF410` ("Power key OFF"), `0x1435A` | e.g. save our state, faster off | medium; device only |
+| 6 | Power key / power-off sequence | `0xF410` ("Power key OFF"), `0x1435A` | the reason is recorded (features/offlog.c, see below) | medium; device only |
 
 ## 1. Battery (`0xF4E8`)
 
@@ -86,3 +86,25 @@ not fit, and redoing them would only add risk:
 | Delete (93), Protect (94) | `0x1B3EA`, `0x1B52E` | file operations with confirmations |
 
 If one of them ever needs a change, the hook goes on its case in `0x1B169`, not on a rewrite.
+
+## Who powers the device off (mapped 2026-12-12)
+
+Everything ends in the power-off routine `0x14355`. Its callers:
+
+| Caller | What | Notes |
+|---|---|---|
+| `0x1777A`, `0x185C8`, `0x1BE8C` (USB loop), `0x1F558` | handlers of the power-off message 0x7006 | the message is sent from four places only: power key `0xF422`, auto power off `0xFDA6`, G-sensor timer `0x10B06`, low battery `0x10C18` |
+| `0x107F8` | HDMI unplugged ("HDMI Remove") | stock behaviour |
+| `0x1C6D0` | power key held, waits for release | |
+| `0x12FB2` | end of a firmware update | |
+| `0x1C272`, `0x1DF4E` | not identified yet | |
+
+Unplugging in PC camera mode: the peripheral task sees VBUS (GPIO 0x1D) gone for a few scans
+(`0x1014E`, counter KTAB+0xB2) and posts 0x7018, which takes the video state back to the
+preview; about 1 s later the device powers off. Ruled out on reading the code:
+- auto power off: `0xFC4E` zeroes the idle counter whenever the power state (KTAB+0x1C) changes,
+  and USB mode (0x1936E1) skips the auto-off check;
+- G-sensor timer: only when the device was woken by the G-sensor (`0x1360C()` == 2).
+Possible: low battery, but only with the battery level already at 0 (`0xF4E8`: level from the
+average of 4 samples; then 4 samples in a row under 0x842 start the countdown, sent once).
+The device records the real cause on Setup > Version (features/offlog.c); fix once it is known.

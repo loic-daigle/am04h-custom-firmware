@@ -28,10 +28,25 @@ int sys_live(void) { uint16_t s = FW_STATE; return !shutting_down && !usb_menu &
  * state is still video/photo: we hook its first call (0x1435A -> 0x123A4) to know it started,
  * so features stop drawing on the logo. */
 #define fw_poweroff_first ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x123a5)
-uint32_t hk_poweroff(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+volatile uint32_t poweroff_caller;     /* who called power off (its return address) */
+uint32_t poweroff_c(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     shutting_down = 1;
+    off_note(poweroff_caller);
     return fw_poweroff_first(a0, a1, a2, a3);
+}
+/* at 0x1435A, 0x14355 has pushed 8 registers and taken 0x28 bytes: its caller's return
+ * address is at sp + 0x44. Read it before anything else touches the stack. */
+__attribute__((naked)) uint32_t hk_poweroff(void)              /* r0-r3 passed on untouched */
+{
+    __asm volatile(
+        "push {r4, lr}\n"
+        "ldr r4, [sp, #0x4c]\n"                     /* 0x44 + the 8 just pushed */
+        "movw ip, #:lower16:poweroff_caller\n"
+        "movt ip, #:upper16:poweroff_caller\n"
+        "str r4, [ip]\n"
+        "pop {r4, lr}\n"
+        "b poweroff_c\n");
 }
 
 int hk_present(void *queue, uint16_t *frame)

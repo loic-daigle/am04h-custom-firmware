@@ -54,3 +54,4 @@ void idle_activity(int how)
     if (how == IDLE_WAKE_NOW) fw_lcd(1);                 /* as a front key does (0xF7BC) */
     else if (how == IDLE_WAKE_TASK) KEYS_SEEN = 3;        /* the idle task turns the screen back on */
 }
+

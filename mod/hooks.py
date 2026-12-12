@@ -43,6 +43,10 @@ SYSTEM = [
     (0x1c74a, 0x8c88, "hk_boot_post"),     # boot screen: ours, drawn into the logo frame
     (0x14466, 0x8c88, "hk_off_post"),      # power-off screen: ours, drawn into the logo frame
     (0x109dc, 0xfbf0, "hk_idle"),          # screen saver / auto off: not while recording, HDMI...
+    (0x0f42a, 0x1d8, "hk_off_key"),        # the four power-off posts (0x7006): save why (features/offlog.c)
+    (0x0fdaa, 0x1d8, "hk_off_idle"),
+    (0x10b0a, 0x1d8, "hk_off_gsensor"),
+    (0x10c1e, 0x1d8, "hk_off_battery"),
     (0x109e0, 0xf7e8, "hk_keyscan"),       # hold UP/DOWN in menus: fast repeat
     (0x1c45c, 0x266dc, "hk_remote_log"),   # IR remote key: counts as activity (screen saver, wake)
     (0x1c486, 0x103bc, "hk_remote_play"),  # IR remote Play: OK in the menus
@@ -113,7 +117,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

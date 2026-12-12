@@ -76,6 +76,7 @@ char *fmt_u(char *p, uint32_t v);          /* decimal, returns end */
 char *fmt_s(char *p, const char *s);
 
 /* ------------------------------------------------------------------ system */
+uint32_t sys_usb_left(void);               /* tick when the USB loop last ended, 0 = never */
 uint32_t sys_frames(void);                 /* frames presented since boot */
 int  sys_live(void);
 int  sys_usb_menu(void);                   /* the USB menu / USB mode screens are up */                       /* live camera view (video or photo, not in a menu) */

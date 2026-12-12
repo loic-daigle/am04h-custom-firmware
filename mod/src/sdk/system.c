@@ -19,7 +19,9 @@ static volatile int shutting_down;
 
 uint32_t sys_frames(void) { return frames; }
 static volatile int usb_menu;          /* inside the USB menu / USB mode loop (0x1BD9D) */
+static volatile uint32_t usb_left;     /* when the USB loop last ended (0: not since power-on) */
 int sys_usb_menu(void) { return usb_menu; }
+uint32_t sys_usb_left(void) { return usb_left; }
 int sys_live(void) { uint16_t s = FW_STATE; return !shutting_down && !usb_menu && (s == ST_VIDEO || s == ST_PHOTO); }
 
 /* Power off (0x14355) shows POWER_OFF_LOGO.JPG through the normal display path while the app
@@ -141,6 +143,7 @@ uint32_t hk_usb_menu(uint32_t a0, uint32_t a1)
     usb_keys();
     uint32_t r = fw_usb_loop(a0, a1);
     usb_menu = 0;
+    usb_left = sys_ticks() | 1;
     return r;
 }
 

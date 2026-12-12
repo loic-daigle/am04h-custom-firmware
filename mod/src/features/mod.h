@@ -24,6 +24,7 @@ enum {
     CFG_ZWAY_OLD5 = 17, /* (zoom way, fifth version: filter left on, may have marked way A) unused */
     CFG_ZWAY_OLD6 = 18, /* (zoom way, sixth version: A first) unused */
     CFG_ZWAY = 19,      /* zoom: which way the scaler takes new steps (features/zoom.c) */
+    CFG_LASTOFF = 20,   /* why the device last powered off (features/offlog.c), +0x80: right after USB */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */
@@ -48,4 +49,5 @@ int scale_save(int arg);
 int scale_cancel(int arg);
 void scale_calibrate(int ref);
 int  zoom_x1000(void);
-char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */             /* digital zoom of the live view, 1000 = 1x */   /* start calibrating (menu: Calibrate scale) */
+char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
+char *off_info(char *p);          /* why it last powered off, for Setup > Version */

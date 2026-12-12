@@ -76,6 +76,9 @@ jobs:
       - name: Check - PC camera quality
         run: python mod/test_uvc.py out/FW_full.bin
 
+      - name: Check - power-off reason
+        run: python mod/test_power.py out/FW_full.bin
+
       - name: Check - layout audit (109 screens)
         run: python mod/audit.py out/FW_full.bin
 

@@ -65,34 +65,46 @@ post("hk_off_idle"); power_off(0x1f558)
 check(cfg() == 2, f"6 s after: not marked ({cfg():#x})")
 
 # Unplugging in PC camera mode: the real peripheral routine 0x10075 in USB mode (0x1936E1 set),
-# with the power line (GPIO 0x1D) in, then out. Stock: "Power key OFF" (0x7006) ~32 scans later.
-def unplug(usb_screen, left_ago=None, flag_cleared_at=None, scans=120):
+# with the power line (GPIO 0x1D) in, then out, 33 ms per scan. As on the device: the mode was
+# picked long before (the menu loop ended then), USB mode is still set. Stock: "Power key OFF"
+# (0x7006) ~32 scans after the cable comes out.
+def unplug(flag_cleared_at=None, scans=120, menu_loop=False):
     lv2 = Live(path); u2, s2, sy2 = lv2.u, lv2.s, lv2.syms
     line = [1]
     s2.stub(0x2b5c8, lambda uc: line[0])        # GPIO read
     s2.stub(0x471bc, lambda uc: 0)               # queue post (the peripheral messages)
     u2.mem_write(0x1936e1, b"\x01"); u2.mem_write(0x1936e8, b"\x02")
     u2.mem_write(0x16a698, b"\x01\x00"); u2.mem_write(0x16a52c, b"\x00")
-    u2.mem_write(sy2["usb_menu"], struct.pack('<I', 1 if usb_screen else 0))
-    t = struct.unpack('<I', bytes(u2.mem_read(TICK, 4)))[0] + 100000
-    u2.mem_write(TICK, struct.pack('<I', t))
-    if left_ago is not None:
-        u2.mem_write(sy2["usb_left"], struct.pack('<I', (t - left_ago) | 1))
-    for _ in range(60): s2.call(0x10075)         # cable in (USB mode)
+    t = [struct.unpack('<I', bytes(u2.mem_read(TICK, 4)))[0] + 100000]
+    u2.mem_write(sy2["usb_menu"], struct.pack('<I', 1 if menu_loop else 0))
+    if not menu_loop:
+        u2.mem_write(sy2["usb_left"], struct.pack('<I', (t[0] - 60000) | 1))   # PC camera picked 1 min ago
+    def scan():
+        t[0] += 33; u2.mem_write(TICK, struct.pack('<I', t[0]))
+        k = len(lv2.sent); s2.call(0x10075)
+        return 0x7006 in lv2.sent[k:]
+    for _ in range(60): scan()                   # cable in (USB mode)
     line[0] = 0
     off = None
     for i in range(scans):
-        if flag_cleared_at == i: u2.mem_write(0x1936e1, b"\x00")   # the live view's 0x7018 handler
-        k = len(lv2.sent); s2.call(0x10075)
-        if 0x7006 in lv2.sent[k:] and off is None: off = i
+        if flag_cleared_at == i:                  # the live view takes over (0x7018 handler -> 0x13518)
+            if "--stock" in sys.argv: s2.call(0x13519)
+            else: s2.call(sy2["hk_usb_end"] | 1, 0, 0, 0, 0)
+        if scan() and off is None: off = i
     return off
 
-off = unplug(usb_screen=False)
-check(off is not None and 20 <= off <= 40, f"stock path reproduced: unplugged in USB mode, 'Power key OFF' {off} scans later")
-check(unplug(usb_screen=True) is None, "unplugged while the USB screen still runs: no power off")
-check(unplug(usb_screen=False, left_ago=500) is None, "just after the USB screen ended: no power off")
-check(unplug(usb_screen=False, left_ago=500, flag_cleared_at=20) is None, "...and once the live view clears the USB-mode flag, nothing more")
-check(unplug(usb_screen=False, left_ago=11000) is not None, "USB-mode flag still set 11 s later: the stock power-off comes back (never stuck on)")
+if "--stock" in sys.argv:
+    off = unplug()
+    check(off is not None and 20 <= off <= 40, f"stock path reproduced: unplugged in PC camera mode, 'Power key OFF' {off} scans later")
+    off = unplug(flag_cleared_at=5)
+    check(off is not None, f"stock: even with the live view back first, it still powers off ({off} scans): the USB-session flag stays set")
+else:
+    check(unplug() is None, "PC camera mode (picked a minute ago), cable out: no power off within 4 s")
+    check(unplug(menu_loop=True) is None, "cable out while the USB menu itself is up: no power off")
+    check(unplug(flag_cleared_at=5, scans=420) is None, "live view back after unplugging: the USB session is over, no power off at all (14 s)")
+    check(unplug(flag_cleared_at=25, scans=420) is None, "...also if the live view takes 0.8 s to come back")
+    off = unplug(scans=420)
+    check(off is not None and off * 33 > 10000, f"USB-mode flag still set after 10 s: the stock power-off comes back, never stuck on ({off} scans)")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

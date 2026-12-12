@@ -57,6 +57,9 @@ SYSTEM = [
     (0x1c4be, 0xf148, "hk_remote_down"),
     (0x13420, 0x1bd9c, "hk_usb_menu"),
     (0x1031a, 0xf3cc, "hk_pwrkey_up"),
+    (0x17968, 0x13518, "hk_usb_end"),      # USB session over when the live view takes over (features/idle.c)
+    (0x1885a, 0x13518, "hk_usb_end"),
+    (0x1f6d0, 0x13518, "hk_usb_end"),
     (0x1fb24, 0x124fc, "hk_cyc_setting"),  # dashcam behaviours off (features/dashcam.c): loop-delete
     (0x1ffa6, 0x5a668, "hk_autodel_free"), #   timed delete of the oldest video
     (0x107f8, 0x14354, "hk_hdmi_out_off"), #   HDMI unplugged: back to the screen, no power off

@@ -8,7 +8,7 @@
  *  - others call it directly: HDMI unplugged (0x107F8, stock), power key held (0x1C6D0),
  *    after a firmware update (0x12FB2), and two more kept as their address.
  * The firmware writes the settings to flash while powering off (0x14562).
- * +0x80: within 5 s of leaving the USB menu / PC camera. */
+ * +0x80: in a USB session (0x16A698), or within 5 s of leaving the USB menu. */
 #include "mod.h"
 
 #define fw_post ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))0x1d9)
@@ -42,7 +42,8 @@ void off_note(uint32_t ret)
     for (unsigned i = 0; i < sizeof direct / sizeof *direct; i++)
         if (site == direct[i].site) why = direct[i].why;
     uint32_t left = sys_usb_left();
-    cfg_set(CFG_LASTOFF, (uint8_t)(why | (left && now - left < 5000 ? 0x80 : 0)));
+    int usb = *(volatile uint8_t *)0x16a698 || (left && now - left < 5000);   /* USB session on */
+    cfg_set(CFG_LASTOFF, (uint8_t)(why | (usb ? 0x80 : 0)));
     cfg_set(CFG_LASTOFF_AT, (uint8_t)(site >> 1));
     cfg_set(CFG_LASTOFF_AT + 1, (uint8_t)(site >> 9));
 }

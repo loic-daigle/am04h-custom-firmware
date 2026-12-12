@@ -60,14 +60,37 @@ void idle_activity(int how)
  * (0x1936E1 set) the peripheral task 0x10075 watches the power line (GPIO 0x1D, shared with the
  * power key); once it is gone, a counter (KTAB+0xAC) climbs every scan and past 0x20 (~1 s)
  * 0xF3CC sends "Power key OFF" (0x7006): the dashcam's "power removed: shut down". It races the
- * way back to the live view, whose handler of 0x7018 (0x1F6D0 -> 0x13518) clears the USB-mode flag
- * and ends that path. A key press cannot reach it (the line is low: no cable, key not pressed).
- * So in the USB screens and for 10 s after: start the count again instead. Past that the stock
- * behaviour comes back, so the device can never be left on in that state. */
+ * way back to the live view, whose handler of 0x7018 (0x1F6D0 -> 0x13518) clears the USB-mode
+ * flag and ends that path. A key press cannot reach it (the line is low: no cable, key not
+ * pressed).
+ * USB mode lasts from before the USB menu (0x1341E) until the live view takes over: picking PC
+ * camera or SD card mode ends the menu loop (0x1BF10) but not USB mode. (The first version
+ * keyed this on the menu loop, so it was already off in PC camera mode.)
+ * So for 10 s from the cable coming out (the count restarting about every second meanwhile),
+ * start the count again instead. Past that the stock behaviour comes back, so the device can
+ * never be left on in that state. */
+#define USB_MODE (*(volatile uint8_t *)0x1936e1)
 #define fw_pwrkey_up ((uint32_t (*)(volatile uint16_t *))0xf3cd)
+static uint32_t out_since, out_last;
 uint32_t hk_pwrkey_up(volatile uint16_t *held)
 {
-    uint32_t left = sys_usb_left();
-    if (sys_usb_menu() || (left && sys_ticks() - left < 10000)) { *held = 0; return 0; }
+    uint32_t now = sys_ticks();
+    if (!out_since || now - out_last > 3000) out_since = now | 1;   /* the cable just came out */
+    out_last = now;
+    if (USB_MODE && now - out_since < 10000) { *held = 0; return 0; }
     return fw_pwrkey_up(held);
+}
+
+/* The real switch behind that shutdown is 0x16A698, "a USB session is on" (checked at 0x10138):
+ * the USB menu sets it on entry (0x1BDC4) but clears it on one way out only, a disconnect while
+ * the menu itself is up (0x134B2). Picking PC camera or SD card mode leaves through 0x1BF10 and
+ * the flag stays set, so the shutdown stayed armed even after the live view was back (both
+ * modes, on the device). When the live view takes over after USB (0x13518, from the three
+ * 0x7018 handlers, which clears the USB-mode flag), clear it too, as the other way out does. */
+#define USB_SESSION (*(volatile uint8_t *)0x16a698)
+#define fw_usb_end ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x13519)
+uint32_t hk_usb_end(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    USB_SESSION = 0;
+    return fw_usb_end(a0, a1, a2, a3);
 }

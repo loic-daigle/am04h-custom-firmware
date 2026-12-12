@@ -99,14 +99,19 @@ Everything ends in the power-off routine `0x14355`. Its callers:
 | `0x12FB2` | end of a firmware update | |
 | `0x1C272`, `0x1DF4E` | not identified yet | |
 
-Unplugging in PC camera mode (**found and fixed, 2026-12-12**): the recorder showed "power key".
-In USB mode (0x1936E1 set) the peripheral task 0x10075 watches the power line (GPIO 0x1D, shared
-with the power key). Once the line is gone (state 0x1936E8 = 2), KTAB+0xAC climbs every scan and
-past 0x20 (~1 s) `0xF3CC` sends "Power key OFF": the dashcam's "power removed: shut down". It
-races the way back to the live view (0x7018, whose handler 0x1F6D0 -> 0x13518 clears the USB-mode
-flag). Fix: `hk_pwrkey_up` (features/idle.c, hook at 0x1031A) restarts the count in the USB
-screens and for 10 s after; later the stock behaviour comes back. Tested through the real routine
-(mod/test_power.py: stock path reproduced at 32 scans, then gone with the fix).
+Unplugging in PC camera / SD card mode (**found and fixed, 2026-12-12**): the recorder showed
+"power key". The peripheral task 0x10075 runs a "power line gone" check (state 0x1936E8 = 2,
+counter KTAB+0xAC, ~1 s) that sends "Power key OFF" through `0xF3CC` when 0x16A698 ("a USB session
+is on") is set (0x10138). The USB menu sets that flag on entry (0x1BDC4) but clears it only when
+the cable comes out while the menu itself is up (0x134B2); picking a mode leaves the menu through
+0x1BF10 and the flag stays set, so the shutdown stays armed even after the live view is back
+(stock bug). Fix (features/idle.c): `hk_usb_end` clears it when the live view takes over after
+USB (0x13518, called from the three 0x7018 handlers 0x17968 / 0x1885A / 0x1F6D0, which also
+clear the USB-mode flag 0x1936E1); `hk_pwrkey_up` (0x1031A) holds the shutdown off for 10 s from
+the cable coming out while USB mode is set, in case the live view is slow. (First attempt keyed
+this on the menu loop, which had already ended in PC camera mode: no effect on the device.)
+mod/test_power.py runs the real routine as on the device (mode picked long before, live view back
+first): stock still powers off at 32 scans, fixed build never.
 
 ## Dashcam behaviours (mapped and turned off 2026-12-12, features/dashcam.c)
 

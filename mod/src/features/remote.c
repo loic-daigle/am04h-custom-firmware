@@ -34,7 +34,19 @@ REMOTE(hk_remote_ok,   KEY_OK,   fw_ok)
 REMOTE(hk_remote_mode, KEY_MENU, fw_mode)
 REMOTE(hk_remote_up,   KEY_UP,   fw_up)
 REMOTE(hk_remote_down, KEY_DOWN, fw_down)
-REMOTE(hk_remote_rec,  1,        fw_rec)
+/* record: a second record code within 1 s is ignored (a held or repeated IR code started a new
+ * recording right after a stop, device 2026-12-13) */
+static uint32_t rec_at;
+static uint8_t rec_seen;
+uint32_t hk_remote_rec(uint32_t a)
+{
+    uint32_t now = sys_ticks();
+    if (rec_seen && now - rec_at < 1000) return 0;
+    rec_seen = 1;
+    rec_at = now;
+    if (keymap_run(1, 3)) return 0;
+    return fw_rec(a);
+}
 
 uint32_t hk_remote_play(uint32_t a)
 {

@@ -128,6 +128,10 @@ check(rec().startswith("Record log: 75 17 76"), f"a new attempt starts clean; ma
 s.stub(0x9914, lambda uc: 0xffffffff)                     # audio task: its ~400 KB buffer allocation fails
 check(s.call(syms["hk_aud_alloc"] | 1, 0x60000) == 0xffffffff and rec().startswith("Record log: 20 75"),
       f"audio buffer allocation failure is logged as 20 ({rec()!r})")
+st = struct.unpack("<I", bytes(lv.u.mem_read(0x15c52c + 8, 4)))[0]
+lv.u.mem_write(st + 4, struct.pack("<I", 0x104))          # encoder running, audio started, not USB audio
+check(s.call(syms["hk_aud_len"] | 1) == 0x184 and s.call(0x9901) == 0x104,
+      "audio start picks the short buffers (0.128 s, 6 KB); the real flags are unchanged for the rest")
 
 if "--stock" in sys.argv:
     off = unplug()

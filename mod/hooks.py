@@ -79,6 +79,7 @@ SYSTEM = [
     (0xe104, 0x266dc, "hk_reclog"),  # audio start (0xE0B8): queue post / mailbox ack / return failures
     (0xe114, 0x266dc, "hk_reclog"),
     (0xe11c, 0x266dc, "hk_reclog"),
+    (0xe2fa, 0x9900, "hk_aud_len"),    # short audio buffers: stop in 0.13 s, not 2 s (features/encstep.c)
     (0xe33e, 0x9914, "hk_aud_alloc"),  # audio buffers could not be allocated: 20 (features/encstep.c)
     (0x1eb1a, 0x266dc, "hk_reclog"),
     (0x1eb80, 0x266dc, "hk_reclog"),

@@ -71,11 +71,7 @@ def _mode_back_layers():
     g.black = Image.new("L", (64 * SS, 32 * SS), 0)
     g.dw, g.db = ImageDraw.Draw(g.white), ImageDraw.Draw(g.black)
     M.key_chip(g, (3, 9, 41, 23), "MODE", 8)
-    g.line([(47, 14), (51, 10.5)], 2)
-    g.line([(47, 14), (51, 17.5)], 2)
-    g.line([(47.5, 14), (55, 14)], 2)
-    g.arc((55, 18), 4, 270, 450, 2)
-    g.line([(55, 22), (50, 22)], 2)
+    M.back_arrow(g)
     W, H = int(64 * SCALE), int(32 * SCALE)
     return g.white.resize((W, H), Image.BOX), Image.new("L", (W, H), 0)
 

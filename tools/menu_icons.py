@@ -487,6 +487,17 @@ def chevron(direction):
     return g.block()
 
 
+def back_arrow(g):
+    """Lucide 'undo-2' at x 47..59: arrow head, then shaft, half circle and return as ONE path.
+    The curve is sampled on its centreline (radius 4): a PIL arc's width goes inward from its
+    box, so the old arc sat at radius 3 and left a step at both joints (device: not smooth)."""
+    g.line([(51, 10.5), (47, 14), (51, 17.5)], 2)
+    path = [(47.5, 14), (55, 14)]
+    path += [(55 + 4 * math.cos(math.radians(a)), 18 + 4 * math.sin(math.radians(a))) for a in range(-90, 91, 6)]
+    path += [(50, 22)]
+    g.line(path, 2)
+
+
 def mode_back():
     """64x32: [MODE] chip + Lucide 'undo-2' back arrow, white only."""
     g = Glyph()
@@ -494,12 +505,7 @@ def mode_back():
     g.black = Image.new("L", (64 * SS, 32 * SS), 0)
     g.dw, g.db = ImageDraw.Draw(g.white), ImageDraw.Draw(g.black)
     key_chip(g, (3, 9, 41, 23), "MODE", 8)
-    # undo-2: arrow pointing left with a rounded return
-    g.line([(47, 14), (51, 10.5)], 2)
-    g.line([(47, 14), (51, 17.5)], 2)
-    g.line([(47.5, 14), (55, 14)], 2)
-    g.arc((55, 18), 4, 270, 450, 2)
-    g.line([(55, 22), (50, 22)], 2)
+    back_arrow(g)
     w = g.white.resize((64, 32), Image.BOX)
     out = bytearray()
     for v in w.getdata():

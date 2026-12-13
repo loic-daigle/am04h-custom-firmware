@@ -34,14 +34,15 @@ REMOTE(hk_remote_ok,   KEY_OK,   fw_ok)
 REMOTE(hk_remote_mode, KEY_MENU, fw_mode)
 REMOTE(hk_remote_up,   KEY_UP,   fw_up)
 REMOTE(hk_remote_down, KEY_DOWN, fw_down)
-/* record: a second record code within 2 s is ignored (a held or repeated IR code started a new
+/* record: a second record code within 3 s is ignored (a stop can take up to 2 s: the audio task
+ * finishes its 2 s buffer) (a held or repeated IR code started a new
  * recording right after a stop, device 2026-12-13) */
 static uint32_t rec_at;
 static uint8_t rec_seen;
 uint32_t hk_remote_rec(uint32_t a)
 {
     uint32_t now = sys_ticks();
-    if (rec_seen && now - rec_at < 2000) { rec_note(31); return 0; }   /* record log: ignored repeat */
+    if (rec_seen && now - rec_at < 3000) { rec_note(31); return 0; }   /* record log: ignored repeat */
     rec_seen = 1;
     rec_at = now;
     rec_note(30);                                 /* record log: remote record key */

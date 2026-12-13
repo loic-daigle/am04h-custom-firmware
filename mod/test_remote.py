@@ -62,7 +62,7 @@ u.mem_write(syms["usb_menu"], struct.pack('<I', 0))
 img = lv.show(1)
 cx = struct.unpack('<H', img[(300 * 1024 + 512) * 2:(300 * 1024 + 512) * 2 + 2])[0]
 check(cx != base, "back in the live view: crosshair again")
-# record from the remote: a second record code within 2 s is ignored
+# record from the remote: a second record code within 3 s is ignored
 lv.state(0x100)
 first = remote("hk_remote_rec")
 again = remote("hk_remote_rec")

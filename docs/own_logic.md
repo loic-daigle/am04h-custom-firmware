@@ -134,3 +134,9 @@ start) was tried on 2026-12-13 and **reverted**: the packer still declares the a
 (params 1 / 7 / 8 / 9 at 0x91B4) and, with no audio coming, its writing stalled after 16 video
 frames (MOVI0007: 0.64 s written of a 10 s recording; the next ones 0 frames). Audio stays as in
 stock. If its start fails, the record log shows 76, with 20 when the buffer allocation failed.
+
+Audio buffer length: the audio task's start (0xE2FA) sizes its buffers from encoder flag 0x80
+(0x9900): clear = 32000 samples per buffer (6 x 66 KB), set = 2048 samples (6 x 6 KB), the sizes
+used when audio goes to USB. A stop waits for the current buffer (up to 2 s). Forcing the short
+sizes for recording made the audio task stop answering (device 2026-12-13, log 30 17 76, then a
+shutdown): reverted, recording keeps the stock sizes.

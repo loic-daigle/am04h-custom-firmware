@@ -42,14 +42,3 @@ int hk_aud_alloc(uint32_t size)
     if (r < 0) rec_note(20);
     return r;
 }
-
-/* Audio buffer length. The audio task's start (0xE2FA) picks its buffers from one flag (bit
- * 0x80 of the encoder flags, 0x9900): clear (recording) = 32000 samples per buffer (2 s at
- * 16 kHz), 6 x 66 KB; set = 2048 samples (0.128 s), 6 x 6 KB, used when the audio goes to USB.
- * Stopping waits for the current buffer to finish, so a stop took up to 2 s (device,
- * 2026-12-13). Only this one read sees the flag set: the sizes, count and timing it picks come
- * as a consistent set, and every other read (where the audio goes) sees the real flags. */
-uint32_t hk_aud_len(void)
-{
-    return ((uint32_t (*)(void))0x9901)() | 0x80;
-}

@@ -54,6 +54,7 @@ static int here(int w)
 int keymap_run(int key, int dur)
 {
     int kind = dur >= HOLD ? HOLD_ : SHORT;
+    if (key == KEY_OK && kind == SHORT && dur != 3 && sys_live()) rec_note(32);   /* record log: front OK in the live view */
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++) {
         const keymap_t *m = &map[i];
         if (m->key == key && m->kind == kind && here(m->where) && m->act(m->arg)) return 1;

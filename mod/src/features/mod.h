@@ -50,6 +50,7 @@ int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
 char *rec_info(char *p);
 char *mem_info(char *p);
-void pcview_stop(void);          /* why the last recordings stopped, for Setup > Version */
+void pcview_stop(void);
+void rec_note(uint8_t code);                  /* features/encstep.c: record log */          /* why the last recordings stopped, for Setup > Version */
 void usb_default_events(void);    /* features/usbfix.c: the USB session is over */
 

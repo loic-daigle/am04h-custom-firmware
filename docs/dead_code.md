@@ -8,7 +8,7 @@ full, so we reuse stock code that can never run.
 | Range | Size | What it was |
 |---|---|---|
 | **0x72270–0x731B8** (cave 2: menu.c, usbname.c) | 3912 B | USB **host** stack: `usbh_settle_new_device`, descriptor parsing |
-| 0x71E4C–0x7221E (cave 3: keymap.c, remote.c, crosshair.c) | 978 B | USB host: `usbh_disconnect_device` |
+| 0x71E4C–0x7221E (cave 3: keymap.c, crosshair.c) | 978 B | USB host: `usbh_disconnect_device` |
 | 0x73588–0x73944 (cave 4: motion.c, usbfix.c) | 956 B | USB hub port enable/disable |
 | 0x75154–0x75458 (cave 5: uvc.c, idle.c, dashcam.c) | 772 B | OHCI start, USB PHY over I2C |
 | 0x75C2C–0x75EF8 (cave 6: memstat.c, usbfix.c, defaults.c, pcview.c) | 716 B | dashcam GPS parser (`LIGOGPSINFO`) |

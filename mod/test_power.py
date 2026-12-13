@@ -219,6 +219,8 @@ check("power on (custom firmware" in txt and "] Video Record Fail\n" in txt and 
 ops.clear(); written.clear()
 s.call(syms["sdlog_flush"] | 1)
 check(ops == [], "nothing new: no write")
+s.stub(0x2c55c, lambda uc: 5)                             # audio start trace (features/audtrace.c)
+check(s.call(syms["hk_at_adc1"] | 1, 0, 0, 0, 0) == 5, "a traced audio step passes its result on")   # (its line goes through 0x266DC, stubbed in the emulator)
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

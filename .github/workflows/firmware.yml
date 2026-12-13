@@ -112,11 +112,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<NOTES
+          : > notes.md
+          [ -f "docs/releases/$VERSION.md" ] && { cat "docs/releases/$VERSION.md"; echo; echo "---"; echo; } >> notes.md
+          cat >> notes.md <<NOTES
           **Install:** copy \`gp_cardvr_upgrade.bin\` to the root of a FAT32 SD card, insert it and power on.
           \`FW_full.bin\` is the full 2 MB flash image for an SPI programmer (recovery).
+          **Back to stock:** rename \`stock_gp_cardvr_upgrade.bin\` to \`gp_cardvr_upgrade.bin\` and install it the same way.
 
           Built from \`firmware/stock_dump.bin\` at ${GITHUB_SHA::7}; all PC checks passed.
           NOTES
-          gh release create "$VERSION" out/gp_cardvr_upgrade.bin "out/FW_full.bin#FW_${VERSION}_full.bin" \
+          gh release create "$VERSION" out/gp_cardvr_upgrade.bin "out/FW_full.bin#FW_${VERSION}_full.bin" out/stock_gp_cardvr_upgrade.bin \
             --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --generate-notes

@@ -2,11 +2,14 @@
 
 Custom firmware for the **Annlov AM04H** 7" USB-C digital microscope (Generalplus GPCV5168B).
 
-This is no longer a modified binary with edited pictures. It is **our own C code running inside
-the stock firmware**. The stock code still does what it does well: camera, video and photo
-encoding, SD card, USB and the mode switching. Our code (about 22 KB, in `mod/src/`) is
-compiled into free space in the firmware image and reached from **126 call sites** in the stock
-code. It draws every screen, runs the menu and most of the settings, and adds new features.
+**[Download the latest release](https://github.com/loic-daigle/am04h-custom-firmware/releases/latest)** ·
+[What changed](CHANGELOG.md) · [Install](#install) · [Back to stock](#back-to-stock)
+
+It is **our own C code running inside the stock firmware**. The stock code still does what it
+does well: camera, video and photo encoding, SD card, USB and the mode switching. Our code (about
+28 KB, in `mod/src/`) is compiled into free space in the firmware image and reached from about
+150 call sites in the stock code. It draws every screen, runs the menu and most of the settings,
+adds features and removes the dashcam leftovers the microscope inherited.
 
 <p align="center">
   <img src="docs/screens/menu_video.png" width="32%">
@@ -36,8 +39,8 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
   on its row.
 * **Boot and power-off screens:** show the firmware version. Stock showed a stretched JPEG.
 * **Live view:** status icons, recording timer, date stamp and badges.
-* **Other screens:** message cards, the USB mode screen, playback file name and date, and the SD
-  card update screen with a progress bar.
+* **Other screens:** message cards, the USB mode screen, playback (file name, date, play / pause
+  button) and the SD card update screen with a progress bar.
 
 **Menu and settings:**
 * **Our own menu engine.** `mod/src/menu.c` is a table of pages: mode page, Tools, Setup.
@@ -49,21 +52,32 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 * **White balance**, which the stock menu never offered: Auto, Sunlight, Overcast, Tungsten,
   Fluorescent.
 * **Our own defaults**, applied on "Default setting" and on first boot: 60 Hz, no date stamps,
-  high photo quality.
+  high photo quality, loop recording and parking off.
 * **Settings kept across SD card updates.** The stock updater reset them on purpose.
 
-**Digital zoom:** in the live view, UP and DOWN step through 1×, 1.9×, 2.5×, 3× and 4×.
-Up to 1.9× every screen pixel is a real sensor pixel, so it is sharper and not just bigger. The
-scale bar follows the zoom. Photos and videos keep the full frame.
+**Digital zoom:** in the live view, UP and DOWN step through 1×, 1.9× and 2.5×. Up to 1.9× every
+screen pixel is a real sensor pixel, so it is sharper and not just bigger. The scale bar follows
+the zoom. Photos and videos keep the full frame.
 
 **Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
-of the stock 50 (Tools > PC camera quality: High, Stock or Max).
+of the stock 50 (Tools > PC camera quality: High, Stock or Max). It shows up as "USB Microscope"
+instead of "GENERAL - UVC".
 
 **Tools tab:**
-* **Crosshair and grid** (thirds or fine), also shown on HDMI.
+* **Crosshair** (small, large, full) **and grid** (thirds or fine), also shown on HDMI.
 * **Freeze:** hold DOWN to freeze the live picture.
 * **Scale bar and measuring calipers**, calibrated once with a ruler.
-* **Status icons:** hi-res, stock or hidden.
+* **Motion keeps awake**, **PC camera quality**, **zoom on/off**, **status icons** (hi-res,
+  stock or hidden) and **values in menus**.
+
+**Dashcam leftovers removed.** The firmware comes from a car dashcam kit. These no longer
+happen:
+* Loop recording deleting your oldest videos to make room. A video starts if 64 MB are free.
+* Powering off when the HDMI cable is unplugged. It goes back to the built-in screen.
+* Parking mode, G-sensor wake-up and auto-record.
+* Reverse camera polling.
+* Audio recording: there is no microphone. Videos have no audio track, and the ~400 KB of
+  memory its buffers took stays free.
 
 **Behaviour fixes:**
 * **Motion keeps it awake:** like a motion-detecting camera, the live picture is watched, and
@@ -72,20 +86,33 @@ of the stock 50 (Tools > PC camera quality: High, Stock or Max).
   Changes in lighting and exposure, sensor grain and slow light changes are ignored.
 * The screen saver and auto power off no longer trigger while recording or playing a video, on
   HDMI, with a frozen picture or during calibration.
+* Unplugging the cable in PC camera or SD card mode no longer powers it off a second later.
+* PC camera, then unplug and replug: no more instant reset with a dark screen.
 * Fixed a lock-up where the buttons stopped working after leaving the menu.
-* Hold UP or DOWN in a menu to scroll; it speeds up the longer you hold. The Version page shows our version and the stock one.
-* The PC camera now shows up as "USB Microscope" instead of "GENERAL - UVC".
-* IR remote: its keys keep the screen awake like the front buttons, and Play works as OK in menus.
+* Hold UP or DOWN in a menu to scroll; it speeds up the longer you hold.
+* IR remote: its keys work like the front buttons (zoom too), keep the screen awake, and Play
+  works as OK in menus.
 * The live-view date/time follows the date stamp setting, and every corner item sits at the same margin.
+
+**Setup > Version** shows our version, the stock one, why the microscope last powered off and
+the last recording events. Handy when reporting a problem.
+
+## Known issues
+
+* [#1](https://github.com/loic-daigle/am04h-custom-firmware/issues/1) Replugging the cable after
+  an SD card / PC camera session can freeze the microscope. Power-cycle it.
+* [#2](https://github.com/loic-daigle/am04h-custom-firmware/issues/2) HDMI unplug going back to
+  the screen is not checked on a TV yet.
+* [All open issues](https://github.com/loic-daigle/am04h-custom-firmware/issues)
 
 ## How it works
 
 ```
  stock firmware (decompressed, runs from RAM)
  ├── camera / encoders / SD / USB / state machine      ← unchanged
- ├── 126 call sites (BL / B.W) retargeted ──────────┐
+ ├── ~150 call sites (BL / B.W) retargeted ─────────┐
  ├── code cave 0xB4B50–0xBA4A0 (zero-filled)  ◄─────┤  our code: SDK, screens, features
- └── code cave 0x72270–0x731B8 (dead USB host)◄─────┘  our code: menu engine
+ └── 4 caves in the dead USB-host stack       ◄─────┘  our code: menu engine, small features
  flash 0x109000: asset pack (icons, font, boot art), inflated on first use
 ```
 
@@ -102,7 +129,7 @@ of the stock 50 (Tools > PC camera quality: High, Stock or Max).
   handler. Listed in `features.c`.
 * **Screens** (`ui_menu.c`, `osd.c`, `screens.c`): the redrawn stock screens.
 * **Menu** (`menu.c`): pages, rows and settings, as tables.
-* **Second code cave.** The stock USB-host stack, left over from the dashcam SDK, can never run:
+* **More code caves.** The stock USB-host stack, left over from the dashcam SDK, can never run:
   no branch, pointer or address in the whole image reaches it. `docs/dead_code.md` has the proof
   and the tools.
 * **Safety.** The SD update screen loads our font before any flash write and falls back to stock
@@ -111,12 +138,28 @@ of the stock 50 (Tools > PC camera quality: High, Stock or Max).
 
 ## Install
 
-**SD card:** copy `firmware/gp_cardvr_upgrade.bin` to the root of a FAT32 card, insert it and
-power on. The update takes about a minute, then the device turns off.
+**SD card (normal way):**
+1. Download `gp_cardvr_upgrade.bin` from the
+   [latest release](https://github.com/loic-daigle/am04h-custom-firmware/releases/latest).
+2. Copy it to the root of a FAT32 SD card. Keep the name exactly `gp_cardvr_upgrade.bin`.
+3. Insert the card and power on. The update takes about a minute, then the microscope turns off.
+4. Delete the file from the card, or it will update again on the next power-on.
 
-**SPI programmer (recovery):** an Arduino Uno flashed with
+Your settings are kept. Setup > Version shows the installed version.
+
+### Back to stock
+
+Every byte this firmware changes is inside the area the SD update writes, so the stock update
+file undoes it exactly. Download `stock_gp_cardvr_upgrade.bin` from the release, rename it to
+`gp_cardvr_upgrade.bin` and install it the same way. Afterwards, Setup > Default setting gives
+you the stock factory settings.
+
+### SPI programmer (recovery)
+
+Only needed if the microscope no longer starts. An Arduino Uno flashed with
 `arduino/frser-duino-uno-115200.hex` plus flashrom. Wire CS→D10, MOSI→D11, MISO→D12 and
-SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V.
+SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V. Dump your own chip
+first (`flashrom … -r my_dump.bin`), then write `FW_full.bin` (custom) or your dump (stock):
 
 ```
 flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_full.bin
@@ -126,7 +169,8 @@ flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_full.bin
 
 ```
 pip install -r requirements.txt                      # + arm-none-eabi-gcc
-python build.py firmware/stock_dump.bin              # -> out/FW_full.bin, out/gp_cardvr_upgrade.bin
+python build.py firmware/stock_dump.bin              # -> out/FW_full.bin, out/gp_cardvr_upgrade.bin,
+                                                     #    out/stock_gp_cardvr_upgrade.bin
 ```
 
 **GitHub Actions** (`.github/workflows/firmware.yml`) runs the same build and every check below on
@@ -141,8 +185,10 @@ git tag v1.0 && git push origin v1.0
 ```
 
 or open **Actions → Firmware → Run workflow** and type the version. The version goes into the
-boot screen and Version page. The release gets `gp_cardvr_upgrade.bin` (SD card) and
-`FW_full.bin` (SPI programmer) only if every check passed.
+boot screen and Version page. The release gets `gp_cardvr_upgrade.bin` (SD card),
+`FW_full.bin` (SPI programmer) and `stock_gp_cardvr_upgrade.bin` (back to stock) only if every
+check passed. Its text comes from `docs/releases/<version>.md` when that file exists, followed by
+the install steps.
 
 Every build is checked on the PC by running the real firmware code, with our hooks, in an ARM
 emulator:
@@ -156,7 +202,7 @@ emulator:
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
 | `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays |
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
-| `mod/test_power.py` | Why it last powered off (every power-off path, shown on Setup > Version); no power-off after unplugging in PC camera mode, through the real routine |
+| `mod/test_power.py` | Why it last powered off (every power-off path, shown on Setup > Version); no power-off after unplugging in PC camera mode, through the real routine; record log; recording without audio, through the real encoder start / stop |
 | `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
 | `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0 |
 | `mod/audit.py` | 109 screens checked against the layout rules |
@@ -171,6 +217,7 @@ emulator:
 | `mod/assetpack.py`, `tools/*icons.py`, `tools/boot_screen.py` | icons, font and boot art |
 | `build.py` | release build from a stock dump (reproduces `firmware/FW_full.bin`) |
 | `firmware/` | current build (`FW_full.bin`, `gp_cardvr_upgrade.bin`), my stock dump |
+| `CHANGELOG.md`, `docs/releases/` | what changed in each version; GitHub release texts |
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |
 | `docs/video_outputs.md` | screen / zoom / HDMI / PC camera picture paths |
@@ -205,4 +252,4 @@ Details: `NOTICE.md`.
 
 ## Credits
 
-* UI style based on OpenScope-2C23T (dark cards, Lucide-style icons)
+* UI style based on [OpenScope-2C23T](https://github.com/rosenrot00/OpenScope-2C23T) (dark cards, Lucide-style icons)

@@ -46,7 +46,17 @@ def main():
     import make as mod_make
     mod_make.make(v7e, full, work)
     shutil.copy(full.replace("_full.bin", "_gp_cardvr_upgrade.bin"), os.path.join(out, "gp_cardvr_upgrade.bin"))
-    print("\ndone: out/FW_full.bin (flashrom) and out/gp_cardvr_upgrade.bin (SD card root)")
+    # back to stock: the same SD update cut from the untouched dump. Every byte the custom firmware
+    # changes lies inside the SD image (flash 0-0x1A7000) and the asset-pack area is empty in
+    # stock, so this file puts the flash back exactly as it was.
+    sys.path.insert(0, T)
+    from gpres import SD_IMAGE_END
+    stock = open(src, "rb").read()
+    mod = open(full, "rb").read()
+    assert stock[SD_IMAGE_END:] == mod[SD_IMAGE_END:], "custom firmware changed flash past the SD image"
+    open(os.path.join(out, "stock_gp_cardvr_upgrade.bin"), "wb").write(stock[:SD_IMAGE_END])
+    print("\ndone: out/FW_full.bin (flashrom), out/gp_cardvr_upgrade.bin (SD card root),"
+          " out/stock_gp_cardvr_upgrade.bin (back to stock: rename to gp_cardvr_upgrade.bin)")
 
 
 if __name__ == "__main__":

@@ -392,11 +392,10 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
         char vb[48];
         fmt_s(fmt_s(vb, "Stock "), (const char *)td->str);
         const uint8_t *v = (const uint8_t *)vb;
-        char ub[64], ob[48], rb[40], mb[48];
+        char ub[64], rb[40], mb[48];
         int nx = 0;
-        const uint8_t *ex[4];
+        const uint8_t *ex[3];
         if (uvc_info(ub)) ex[nx++] = (const uint8_t *)ub;   /* facts from the last PC camera session */
-        if (off_info(ob)) ex[nx++] = (const uint8_t *)ob;   /* why it last powered off */
         if (rec_info(rb)) ex[nx++] = (const uint8_t *)rb;   /* why the last recordings stopped */
         mem_info(mb); ex[nx++] = (const uint8_t *)mb;       /* free memory (features/memstat.c) */
         int pitch = TS(136) / (nx + 1);               /* lines spread over the card, closer when there are many */

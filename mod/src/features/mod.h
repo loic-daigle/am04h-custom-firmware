@@ -47,7 +47,6 @@ int scale_cancel(int arg);
 void scale_calibrate(int ref);
 int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
-char *off_info(char *p);          /* why it last powered off, for Setup > Version */
 char *rec_info(char *p);
 char *mem_info(char *p);          /* why the last recordings stopped, for Setup > Version */
 void usb_default_events(void);    /* features/usbfix.c: the USB session is over */

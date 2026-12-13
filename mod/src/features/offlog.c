@@ -46,20 +46,6 @@ void off_note(uint32_t ret)
     cfg_set(CFG_LASTOFF, (uint8_t)(why | (usb ? 0x80 : 0)));
 }
 
-/* "Last power off: low battery, after USB", or 0 when nothing is recorded */
-char *off_info(char *p)
-{
-    static const char *const names[] = {"", "power key", "auto power off", "G-sensor timer", "low battery",
-                                        "HDMI unplugged", "power key", "firmware update"};
-    uint8_t v = cfg_get(CFG_LASTOFF), w = v & 0x7f;
-    if (w == 0 || (w > OFF_UPDATE && w != OFF_OTHER)) return 0;
-    p = fmt_s(p, "Last power off: ");
-    p = fmt_s(p, w == OFF_OTHER ? "other" : names[w]);
-    if (v & 0x80) p = fmt_s(p, ", after USB");
-    *p = 0;
-    return p;
-}
-
 /* ------------------------------------------------------------------ why a recording stopped
  * Recordings stopped after 2-3 frames on the device (2026-12-12) with plenty of free space. The
  * recorder prints a message at each stop / failure point; each print is hooked here to keep the

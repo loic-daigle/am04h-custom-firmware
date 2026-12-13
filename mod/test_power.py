@@ -26,9 +26,13 @@ u.mem_map(BUF, 0x1000)
 def ticks(): return struct.unpack('<I', bytes(u.mem_read(TICK, 4)))[0]
 def tick(dt): u.mem_write(TICK, struct.pack('<I', (ticks() + dt) & 0xffffffff))
 def cfg(): return s.call(syms["cfg_get"] | 1, 20)
+NAMES = {1: "power key", 2: "auto power off", 3: "G-sensor timer", 4: "low battery",
+         5: "HDMI unplugged", 6: "power key", 7: "firmware update", 15: "other"}
 def info():
-    r = s.call(syms["off_info"] | 1, BUF)
-    return bytes(u.mem_read(BUF, 64)).split(b"\0")[0].decode() if r else None
+    """the saved reason (settings slot 20), as a line of text"""
+    v = cfg()
+    if not v: return None
+    return "Last power off: " + NAMES[v & 0x7f] + (", after USB" if v & 0x80 else "")
 
 def power_off(site):
     """the firmware's power-off routine, as called from `site`: our hook at 0x1435A sees the
@@ -42,7 +46,7 @@ def post(name):
     s.call(syms[name] | 1, 0x1234, 0x7006, 0, 0, 1)
     return lv.sent[n:] == [0x7006]
 
-check(info() is None, "nothing recorded yet: no line on the Version page")
+check(info() is None, "nothing recorded yet")
 for name, code, text in (("hk_off_key", 1, "power key"), ("hk_off_idle", 2, "auto power off"),
                          ("hk_off_gsensor", 3, "G-sensor timer"), ("hk_off_battery", 4, "low battery")):
     sent = post(name)

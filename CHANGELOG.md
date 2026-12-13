@@ -27,8 +27,7 @@ Compared with the stock Annlov AM04H firmware.
 - **Motion keeps it awake:** something moving under the lens counts as using the microscope,
   for the screen saver and auto power off. Lighting changes and sensor grain are ignored.
 - **Sharper PC camera:** JPEG quality 85 instead of 50 (Tools > PC camera quality).
-- **Setup > Version** shows why the microscope last powered off, the last recording events and
-  free memory, to help report problems.
+- **Setup > Version** shows the last recording events and free memory, to help report problems.
 
 ### Changed
 - Settings are run by our menu engine through the firmware's own getters and setters.
@@ -64,6 +63,6 @@ Compared with the stock Annlov AM04H firmware.
 - [#2](https://github.com/loic-daigle/am04h-custom-firmware/issues/2) HDMI unplug back to
   the screen not yet checked on a TV.
 - [#3](https://github.com/loic-daigle/am04h-custom-firmware/issues/3) Two power-off paths in
-  the stock code are not identified yet (shown as "other" on the Version page).
+  the stock code are not identified yet.
 - [#4](https://github.com/loic-daigle/am04h-custom-firmware/issues/4) PC camera is 1280×720;
   1080p is planned.

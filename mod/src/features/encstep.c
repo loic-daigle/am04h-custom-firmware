@@ -71,9 +71,12 @@ uint32_t hk_aud_ackwait(uint32_t box, uint32_t msg, uint32_t timeout, uint32_t d
 }
 
 /* No audio (the microscope has no microphone). Two halves, both needed:
- *  - the file: the packer set-up 0x91B4 (main file, call at 0x9CBA) sets audio format 1 (PCM) in
- *    the packer context (= the handle, byte +1; param 1 of the setter 0x42224). Set to 0, the
- *    MOV writer's own "no audio" value (0x444B2), once the set-up is done.
+ *  - the file: the packer set-up 0x91B4 (main file, call at 0x9CBA) opens a packer context and
+ *    sets audio format 1 (PCM) in it (byte +1; param 1 of the setter 0x42224). Set to 0, the
+ *    MOV writer's own "no audio" value (0x444B2), once the set-up is done. The context is NOT the
+ *    handle: 0x91B4 stores the packer's function table at handle+0 and the context at handle+4
+ *    (0x92D2). The first build of this wrote handle+1, corrupting the function table pointer:
+ *    hard crash at the first record start (2026-12-13).
  *  - the audio task: video_encode_preview_start (0x9B20) always marks audio on (*0x15C530 = 1);
  *    cleared before the encoder's preview start (0x9448, call at 0x9BC4), so encoder start
  *    skips the audio start (0x9380) and stop skips its stop.
@@ -83,7 +86,12 @@ uint32_t hk_aud_ackwait(uint32_t box, uint32_t msg, uint32_t timeout, uint32_t d
 uint32_t hk_pack_setup(uint32_t handle, uint32_t b, uint32_t c, uint32_t d)
 {
     uint32_t r = ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x91b5)(handle, b, c, d);
-    if (handle) *(volatile uint8_t *)(handle + 1) = 0;
+    /* only when a packer was opened just now: mode byte 0 (0x91EC), success, table pointer set */
+    if ((int32_t)r >= 0 && handle && **(volatile uint8_t **)(0x15c52c + 8) == 0 &&
+        *(volatile uint32_t *)handle == 0x15ca34) {
+        uint32_t ctx = *(volatile uint32_t *)(handle + 4);
+        if (ctx) *(volatile uint8_t *)(ctx + 1) = 0;
+    }
     return r;
 }
 uint32_t hk_noaudio(uint32_t a, uint32_t b, uint32_t c, uint32_t d)

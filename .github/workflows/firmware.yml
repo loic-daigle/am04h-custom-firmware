@@ -112,14 +112,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          : > notes.md
-          [ -f "docs/releases/$VERSION.md" ] && { cat "docs/releases/$VERSION.md"; echo; echo "---"; echo; } >> notes.md
-          cat >> notes.md <<NOTES
-          **Install:** copy \`gp_cardvr_upgrade.bin\` to the root of the microscope's SD card, insert it and power on. Wait for the update screen to finish, then delete the file from the card: while it is there, the microscope updates again at every power-on.
-          \`FW_full.bin\` is the full 2 MB flash image for an SPI programmer (recovery).
-          **Back to stock:** rename \`stock_gp_cardvr_upgrade.bin\` to \`gp_cardvr_upgrade.bin\` and install it the same way.
+          if [ -f "docs/releases/$VERSION.md" ]; then
+            cp "docs/releases/$VERSION.md" notes.md
+          else
+            cat > notes.md <<NOTES
+          ## 📥 Install
 
-          Built from \`firmware/stock_dump.bin\` at ${GITHUB_SHA::7}; all PC checks passed.
+          1. Copy \`gp_cardvr_upgrade.bin\` to the root of the microscope's SD card.
+          2. Insert the card and power on. Wait until the update screen is done.
+          3. Delete the file from the card. While it is there, the microscope updates again at every power-on.
+
+          **Back to stock:** rename \`stock_gp_cardvr_upgrade.bin\` to \`gp_cardvr_upgrade.bin\` and install it the same way. \`FW_${VERSION}_full.bin\` is the full 2 MB flash image for an SPI programmer (recovery only).
           NOTES
-          gh release create "$VERSION" out/gp_cardvr_upgrade.bin "out/FW_full.bin#FW_${VERSION}_full.bin" out/stock_gp_cardvr_upgrade.bin \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --generate-notes
+          fi
+          printf '\n---\n<sub>Built from `firmware/stock_dump.bin` at %s · all PC checks passed</sub>\n' "${GITHUB_SHA::7}" >> notes.md
+          cp out/FW_full.bin "out/FW_${VERSION}_full.bin"
+          gh release create "$VERSION" out/gp_cardvr_upgrade.bin "out/FW_${VERSION}_full.bin" out/stock_gp_cardvr_upgrade.bin \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md

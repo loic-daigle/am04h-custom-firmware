@@ -175,7 +175,8 @@ you the stock factory settings.
 Only needed if the microscope no longer starts. An Arduino Uno flashed with
 `arduino/frser-duino-uno-115200.hex` plus flashrom. Wire CS→D10, MOSI→D11, MISO→D12 and
 SCK→D13, at 3.3 V through a level shifter, with WP and HOLD tied to 3.3 V. Dump your own chip
-first (`flashrom … -r my_dump.bin`), then write `FW_full.bin` (custom) or your dump (stock):
+first (`flashrom … -r my_dump.bin`), then write the custom image (`FW_v1.0_full.bin` in the release,
+`firmware/FW_full.bin` here) or your dump (stock):
 
 ```
 flashrom -p serprog:dev=COM4:115200,spispeed=500k -w firmware/FW_full.bin
@@ -202,9 +203,9 @@ git tag v1.0 && git push origin v1.0
 
 or open **Actions → Firmware → Run workflow** and type the version. The version goes into the
 boot screen and Version page. The release gets `gp_cardvr_upgrade.bin` (SD card),
-`FW_full.bin` (SPI programmer) and `stock_gp_cardvr_upgrade.bin` (back to stock) only if every
-check passed. Its text comes from `docs/releases/<version>.md` when that file exists, followed by
-the install steps.
+`FW_<version>_full.bin` (SPI programmer) and `stock_gp_cardvr_upgrade.bin` (back to stock) only if every
+check passed. Its text is `docs/releases/<version>.md` (default install steps when that file
+does not exist), with the commit it was built from.
 
 Every build is checked on the PC by running the real firmware code, with our hooks, in an ARM
 emulator:

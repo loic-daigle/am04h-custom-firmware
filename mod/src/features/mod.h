@@ -22,7 +22,7 @@ enum {
     CFG_LASTOFF = 20,   /* why the device last powered off (features/offlog.c), +0x80: right after USB */
     /* 21, 22: the power-off call site (retired) */
     CFG_RECLOG = 23,    /* why the last recordings stopped, newest first, 4 bytes (23..26) */
-    CFG_PCVIEW = 27,    /* PC camera mode: 0 live picture on the screen too, 1 off (stock) */
+    CFG_PCVIEW = 27,    /* PC camera mode: 0 off (stock), 1 live picture on the screen too (not working yet) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */

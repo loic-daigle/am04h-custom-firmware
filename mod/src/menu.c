@@ -73,7 +73,7 @@ static const char *const v_scale[] = {"Bar", "Off", "Measure"};
 static const char *const v_calref[] = {"1 mm", "2 mm", "5 mm", "10 mm"};
 static const char *const v_motion[] = {"On", "Off", "Show"};
 static const char *const v_uvcq[] = {"High", "Stock", "Max"};
-static const char *const v_pcview[] = {"Live", "Off"};
+static const char *const v_pcview[] = {"Off", "Live"};   /* Off first: Live is not working yet */
 
 /* the firmware settings (string id of the item -> its functions, from 0x1B169) */
 static const char *const en_photo_res[] = {

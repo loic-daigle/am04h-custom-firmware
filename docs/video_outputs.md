@@ -81,7 +81,7 @@ stock path available: with a black TV, unplugging HDMI brings the panel back to 
   * a lower frame rate (15-20 fps), since a good 1080p MJPEG frame is about 300-400 KB and the
     endpoint carries about 8 MB/s; a frame buffer above 600 KB.
 
-## Live picture on the screen during PC camera (built: features/pcview.c, Tools > PC camera screen)
+## Live picture on the screen during PC camera (features/pcview.c: not working yet, off by default)
 
 What happens today (`0x133DC`, ap_state_handling_connect_to_pc):
 1. Plugging the cable leaves the video-preview state, which stops the screen preview: message
@@ -116,3 +116,9 @@ Plan:
 Cost: about 60 B of code; no new memory (the display pool exists already); scaler and memory
 bandwidth as in recording, which is heavier. To check on the device: PC frame rate with and
 without it, unplug and replug, and issue #1 (replug freeze) not made worse.
+
+**Device test, 2026-12-13 (setting Live):** the PC stream worked, but the screen kept showing the
+"PC camera" screen, and after unplugging it stayed on that screen instead of returning to the
+live view. So starting the display task's preview is not enough: in this state the panel shows
+something else (to check: what `0x6001` with argument 2, posted to `0x1939F0` at `0x1344E`, does
+to the display), and the stop / return path changed. Setting now defaults to Off (stock). Issue #5.

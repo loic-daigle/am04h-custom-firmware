@@ -61,15 +61,15 @@ the zoom. Photos and videos keep the full frame.
 
 **Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
 of the stock 50 (Tools > PC camera quality: High, Stock or Max). It shows up as "USB Microscope"
-instead of "GENERAL - UVC". **The live picture stays on the microscope's screen** while the PC
-camera streams (Tools > PC camera screen: Live or Off); stock showed a blank USB screen.
+instead of "GENERAL - UVC".
 
 **Tools tab:**
 * **Crosshair** (small, large, full) **and grid** (thirds or fine), also shown on HDMI.
 * **Freeze:** hold DOWN to freeze the live picture.
 * **Scale bar and measuring calipers**, calibrated once with a ruler.
-* **Motion keeps awake**, **PC camera quality**, **PC camera screen**, **zoom on/off**, **status
-  icons** (hi-res, stock or hidden) and **values in menus**.
+* **Motion keeps awake**, **PC camera quality**, **zoom on/off**, **status icons** (hi-res, stock
+  or hidden) and **values in menus**. (**PC camera screen**, a live picture on the screen while the
+  PC camera streams, is still experimental and off by default.)
 
 **Dashcam leftovers removed.** The firmware comes from a car dashcam kit. These no longer
 happen:

@@ -138,12 +138,12 @@ def pc_run(setting, mode=0):
     s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
     s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
     return started, [p for p in posts[n:] if p[0] == 0x65000000]
-st, end = pc_run(0)
+st, end = pc_run(1)
 check(st == [(0x65000000, 0)], f"Live: PC camera mode starts the screen preview, in the live view's mode ({st})")
 check(end == [(0x65000000, 6)], f"Live: stopped once when PC camera ends, before the next mode starts its own ({end})")
-st, end = pc_run(0, mode=2)
+st, end = pc_run(1, mode=2)
 check(st == [(0x65000000, 2)], f"the preview mode byte is followed ({st})")
-st, end = pc_run(1)
+st, end = pc_run(0)
 check(st == [] and end == [], f"Off: stock behaviour, nothing posted ({st}, {end})")
 
 print("ALL OK" if not fails else f"{fails} FAILED")

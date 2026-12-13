@@ -21,7 +21,7 @@ static uint8_t on;
 uint32_t hk_pc_mode(uint32_t a, uint32_t b)
 {
     uint32_t r = ((uint32_t (*)(uint32_t, uint32_t))0x17c39)(a, b);
-    if (cfg_get(CFG_PCVIEW) == 0 && !on) {
+    if (cfg_get(CFG_PCVIEW) == 1 && !on) {
         on = 1;
         fw_disp_post(PREVIEW, PREVIEW_MODE);
     }

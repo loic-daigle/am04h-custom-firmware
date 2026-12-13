@@ -142,6 +142,24 @@ else:
     off = unplug(scans=420)
     check(off is not None and off * 33 > 10000, f"USB-mode flag still set after 10 s: the stock power-off comes back, never stuck on ({off} scans)")
 
+# No audio, both halves (features/encstep.c)
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+H = 0x1f00000
+u.mem_write(H, bytes([6, 1, 0, 0]))                       # a packer context: audio format 1 (PCM)
+s.stub(0x91b4, lambda uc: 0)
+s.call(syms["hk_pack_setup"] | 1, H, 0, 0, 0)
+check(u.mem_read(H + 1, 1)[0] == 0 and u.mem_read(H, 1)[0] == 6, "packer set-up: audio format 0 (no audio track), the rest untouched")
+aud = struct.unpack("<I", bytes(u.mem_read(0x15c530, 4)))[0]
+st = struct.unpack("<I", bytes(u.mem_read(0x15c52c + 8, 4)))[0]
+u.mem_write(aud, struct.pack("<I", 1))
+s.stub(0x9448, lambda uc: 0)
+s.call(syms["hk_noaudio"] | 1)
+check(struct.unpack("<I", bytes(u.mem_read(aud, 4)))[0] == 0, "preview start: audio marked off")
+started = []
+s.stub(0xe0b8, lambda uc: (started.append(1), 0)[1])
+u.mem_write(st + 4, struct.pack("<I", 0x100))
+check(s.call(0x936d) == 0 and not started, "the real encoder start succeeds without starting audio")
+
 # Free memory on the Version page (features/memstat.c): the allocator's block list, walked
 lv = Live(path); s, syms = lv.s, lv.syms
 rd = lambda a: struct.unpack("<I", bytes(lv.u.mem_read(a, 4)))[0]

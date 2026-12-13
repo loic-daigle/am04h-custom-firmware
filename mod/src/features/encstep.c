@@ -69,3 +69,25 @@ uint32_t hk_aud_ackwait(uint32_t box, uint32_t msg, uint32_t timeout, uint32_t d
     (void)timeout;
     return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x4752d)(box, msg, 15000, d);
 }
+
+/* No audio (the microscope has no microphone). Two halves, both needed:
+ *  - the file: the packer set-up 0x91B4 (main file, call at 0x9CBA) sets audio format 1 (PCM) in
+ *    the packer context (= the handle, byte +1; param 1 of the setter 0x42224). Set to 0, the
+ *    MOV writer's own "no audio" value (0x444B2), once the set-up is done.
+ *  - the audio task: video_encode_preview_start (0x9B20) always marks audio on (*0x15C530 = 1);
+ *    cleared before the encoder's preview start (0x9448, call at 0x9BC4), so encoder start
+ *    skips the audio start (0x9380) and stop skips its stop.
+ * The first try (2026-12-13) did only the second half: the file still declared an audio track
+ * and the writer stalled after 16 frames. Without audio the mic ADC no longer shares the
+ * converter with the front keys (stray key readings while recording). */
+uint32_t hk_pack_setup(uint32_t handle, uint32_t b, uint32_t c, uint32_t d)
+{
+    uint32_t r = ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x91b5)(handle, b, c, d);
+    if (handle) *(volatile uint8_t *)(handle + 1) = 0;
+    return r;
+}
+uint32_t hk_noaudio(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+    **(volatile uint32_t **)0x15c530 = 0;
+    return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x9449)(a, b, c, d);
+}

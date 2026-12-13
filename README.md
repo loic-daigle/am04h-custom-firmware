@@ -7,7 +7,7 @@ Custom firmware for the **Annlov AM04H** 7" USB-C digital microscope (Generalplu
 
 It is **our own C code running inside the stock firmware**. The stock code still does what it
 does well: camera, video and photo encoding, SD card, USB and the mode switching. Our code (about
-28 KB, in `mod/src/`) is compiled into free space in the firmware image and reached from about
+30 KB, in `mod/src/`) is compiled into free space in the firmware image and reached from about
 150 call sites in the stock code. It draws every screen, runs the menu and most of the settings,
 adds features and removes the dashcam leftovers the microscope inherited.
 
@@ -59,6 +59,17 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 screen pixel is a real sensor pixel, so it is sharper and not just bigger. The scale bar follows
 the zoom. Photos and videos keep the full frame.
 
+**Recording that works:**
+* Videos no longer stop by themselves after a few seconds, fail after a visit to the menus, or
+  shut the microscope down.
+* The OK button stops a recording at the first press (stock missed most presses while
+  recording; the remote always worked).
+* Stopping shows "Saving…" until the file is closed, then "Saved!".
+* A second press within 3 s of a start / stop is ignored, so a stop never turns into a new
+  recording.
+* The timer only shows while recording, and video files are tagged "Digital Microscope" (stock:
+  "Generalplus").
+
 **Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
 of the stock 50 (Tools > PC camera quality: High, Stock or Max). It shows up as "USB Microscope"
 instead of "GENERAL - UVC".
@@ -93,7 +104,9 @@ happen:
   works as OK in menus.
 * The live-view date/time follows the date stamp setting, and every corner item sits at the same margin.
 
-**Setup > Version** shows our version, the stock one, the last recording events and free memory. Handy when reporting a problem.
+**Setup > Version** shows our version, the stock one, the last recording events and free memory.
+The card also gets `RECLOG.TXT`, a log of what happened around each recording. Attach it when
+reporting a problem; it is safe to delete.
 
 ## Known issues
 
@@ -101,6 +114,10 @@ happen:
   an SD card / PC camera session can freeze the microscope. Power-cycle it.
 * [#2](https://github.com/loic-daigle/am04h-custom-firmware/issues/2) HDMI unplug going back to
   the screen is not checked on a TV yet.
+* Stopping a recording takes 0.5–2 s while the camera's task catches up; "Saving…" shows
+  meanwhile.
+* Videos keep a silent audio track: there is no microphone, but the stock video writer stops
+  after a few frames without audio.
 * [All open issues](https://github.com/loic-daigle/am04h-custom-firmware/issues)
 
 ## How it works
@@ -110,7 +127,7 @@ happen:
  ├── camera / encoders / SD / USB / state machine      ← unchanged
  ├── ~150 call sites (BL / B.W) retargeted ─────────┐
  ├── code cave 0xB4B50–0xBA4A0 (zero-filled)  ◄─────┤  our code: SDK, screens, features
- └── 4 caves in the dead USB-host stack       ◄─────┘  our code: menu engine, small features
+ └── 7 caves in dead code (USB host, GPS…)    ◄─────┘  our code: menu engine, small features
  flash 0x109000: asset pack (icons, font, boot art), inflated on first use
 ```
 
@@ -127,8 +144,9 @@ happen:
   handler. Listed in `features.c`.
 * **Screens** (`ui_menu.c`, `osd.c`, `screens.c`): the redrawn stock screens.
 * **Menu** (`menu.c`): pages, rows and settings, as tables.
-* **More code caves.** The stock USB-host stack, left over from the dashcam SDK, can never run:
-  no branch, pointer or address in the whole image reaches it. `docs/dead_code.md` has the proof
+* **More code caves.** The stock USB-host stack, GPS parser and a few unused RTOS functions,
+  left over from the dashcam SDK, can never run: no branch, pointer or address in the whole
+  image reaches them. `docs/dead_code.md` has the proof
   and the tools.
 * **Safety.** The SD update screen loads our font before any flash write and falls back to stock
   if it can't. The build refuses unknown bytes in either cave, forces fixed-Huffman compression
@@ -198,9 +216,9 @@ emulator:
 | `mod/test_menu.py` | drives the real menu loop key by key: tabs, settings, previews, white balance, safety net |
 | `mod/test_motion.py` | motion detector: still, grain, exposure, slow light, moving board, hand |
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
-| `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays |
+| `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays; OK during a recording (seen by the display task, one toggle per tap), Saving… / Saved! |
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
-| `mod/test_power.py` | Why it last powered off (every power-off path, kept in the settings); no power-off after unplugging in PC camera mode, through the real routine; record log, with the encoder and audio start failures |
+| `mod/test_power.py` | Why it last powered off (every power-off path, kept in the settings); no power-off after unplugging in PC camera mode, through the real routine; record log, with the encoder and audio start failures; recording memory (menu icons freed, audio buffers split), mic set-up without busy-wait, SD log, video file tags |
 | `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
 | `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0; the live picture stays on the screen in PC camera mode (start and stop messages) |
 | `mod/audit.py` | 109 screens checked against the layout rules |
@@ -219,7 +237,7 @@ emulator:
 | `docs/STATUS.md` | where things stand and what is still stock |
 | `docs/code_map.md`, `docs/stock_inventory.md` | reverse-engineering notes |
 | `docs/video_outputs.md` | screen / zoom / HDMI / PC camera picture paths |
-| `docs/dead_code.md`, `tools/deadcode/` | proof that the second cave is dead code |
+| `docs/dead_code.md`, `tools/deadcode/` | proof that the extra caves are dead code |
 | `docs/legacy/bin_editing.md` | the first approach (editing the stock binary) and the firmware format |
 | `arduino/`, `flash/` | SPI programmer sketch and flashrom layout |
 

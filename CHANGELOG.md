@@ -28,6 +28,10 @@ Compared with the stock Annlov AM04H firmware.
 - **Motion keeps it awake:** something moving under the lens counts as using the microscope,
   for the screen saver and auto power off. Lighting changes and sensor grain are ignored.
 - **Sharper PC camera:** JPEG quality 85 instead of 50 (Tools > PC camera quality).
+- **Recording feedback:** stopping a video shows "Saving…" until the file is closed, then
+  "Saved!" for 2 s.
+- **SD card log:** `RECLOG.TXT` on the card records what the firmware did around each recording
+  (start, stop, failures, key presses), to help report problems. Safe to delete.
 - **Setup > Version** shows the last recording events and free memory, to help report problems.
 
 ### Changed
@@ -39,6 +43,8 @@ Compared with the stock Annlov AM04H firmware.
 - Settings are kept across SD card updates (stock reset them).
 - Hold UP / DOWN in a menu to scroll, faster the longer you hold.
 - The PC camera shows up as "USB Microscope" instead of "GENERAL - UVC".
+- Video files are tagged "Digital Microscope" as artist. Stock tagged them "Generalplus" as
+  artist, copyright and publisher, with a fixed 2018-06-27 date.
 - IR remote: every key works like the matching front button (zoom too), keeps the screen
   awake, and Play works as OK in menus.
 
@@ -49,6 +55,13 @@ Compared with the stock Annlov AM04H firmware.
 - Reverse camera polling.
 
 ### Fixed
+- **Recording:** videos no longer stop by themselves after 1–3 s, fail to start after a visit
+  to the menus, or shut the microscope down. The menu's cached icons fragmented the memory the
+  recorder needs, and the microphone set-up blocked the audio start for 5.6 s.
+- **The OK button stops a recording** at the first press. While recording, the key task ran only
+  every 0.6–1.7 s and most presses were never seen (the remote always worked).
+- A second OK or remote press within 3 s of a start / stop is ignored, so a stop can't turn
+  into a new recording.
 - Unplugging the cable in PC camera or SD card mode no longer powers the microscope off ~1 s
   later.
 - PC camera, then unplug and replug: no more instant reset with a dark screen.
@@ -57,6 +70,10 @@ Compared with the stock Annlov AM04H firmware.
   on HDMI, with a frozen picture or during calibration.
 
 ### Known issues
+- Stopping a recording takes 0.5–2 s (the camera's task is busy while recording). "Saving…"
+  shows meanwhile.
+- Videos keep a silent audio track. The microscope has no microphone, but the stock video
+  writer stops after a few frames without audio, so it stays (about 64 KB/s).
 - [#1](https://github.com/loic-daigle/am04h-custom-firmware/issues/1) Replugging the cable
   after an SD card / PC camera session can freeze the microscope. Power-cycle it.
 - [#2](https://github.com/loic-daigle/am04h-custom-firmware/issues/2) HDMI unplug back to

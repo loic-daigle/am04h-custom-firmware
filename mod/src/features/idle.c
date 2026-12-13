@@ -48,11 +48,17 @@ void hk_idle(void)
     fw_idle();
 }
 
+#define LCD_DARK   (*(volatile uint8_t *)0x16a52c)    /* backlight off (the screen saver); 0xF249 checks it too */
+
 void idle_activity(int how)
 {
     IDLE = 0;
     if (how == IDLE_WAKE_NOW) fw_lcd(1);                 /* as a front key does (0xF7BC) */
-    else if (how == IDLE_WAKE_TASK) KEYS_SEEN = 3;        /* the idle task turns the screen back on */
+    /* the idle task turns the screen back on. Only when it is dark: KEYS_SEEN is the key task's
+     * own press state, and motion (a hand, the press itself shaking the stand) set it in the
+     * middle of a press, which was then lost (device: OK did not stop recordings, RECLOG.TXT
+     * showed "LCD ON" with no key event). */
+    else if (how == IDLE_WAKE_TASK && LCD_DARK) KEYS_SEEN = 3;
 }
 
 /* Unplugging in PC camera / USB mode powered the device off about 1 s after it went back to the

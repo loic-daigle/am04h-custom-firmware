@@ -43,6 +43,7 @@ def step(img, ms=250):
     u.mem_write(TICK, struct.pack('<I', (t + ms) & 0xffffffff))
     u.mem_write(0x1936dc, struct.pack('<I', 5000))     # some idle time already counted
     u.mem_write(0x16a426, b"\0\0")
+    u.mem_write(0x16a52c, b"\1")                      # screen dark (screen saver)
     lv.img = img.tobytes()
     lv.show(1)
     return struct.unpack('<I', bytes(u.mem_read(0x1936dc, 4)))[0] == 0

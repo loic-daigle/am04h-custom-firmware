@@ -45,6 +45,8 @@ Compared with the stock Annlov AM04H firmware.
 - The PC camera shows up as "USB Microscope" instead of "GENERAL - UVC".
 - Video files are tagged "Digital Microscope" as artist. Stock tagged them "Generalplus" as
   artist, copyright and publisher, with a fixed 2018-06-27 date.
+- Video files carry their real recording date and time (from the microscope's clock). Stock
+  wrote 2002-10-29 into every file.
 - IR remote: every key works like the matching front button (zoom too), keeps the screen
   awake, and Play works as OK in menus.
 

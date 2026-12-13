@@ -176,6 +176,19 @@ H = struct.unpack("<I", bytes(u.mem_read(0x15c538, 4)))[0]; s.call(0x91b5, H, 0,
 ctx = struct.unpack("<I", bytes(u.mem_read(H + 4, 4)))[0]
 check(s.call(syms["hk_meta"] | 1, ctx) == 0, "...through the real tag adder 0x44F88 on a real packer context")
 
+# Video file dates (features/movfile.c hk_mov_time): the clock instead of 2002-10-29 03:32:30
+import datetime
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+tm = s.alloc(32, bytes(32)); s.call(0x450a1, tm)
+sec, mi, hr, day, mon, yr = struct.unpack("<6i", bytes(u.mem_read(tm, 24)))
+buf = s.alloc(8, bytes(8))
+s.call(syms["hk_mov_time"] | 1, buf, 0xB9E3B1CE, 4)
+got = struct.unpack(">I", bytes(u.mem_read(buf, 4)))[0]
+want = int((datetime.datetime(yr, mon, day, hr, mi, sec) - datetime.datetime(1904, 1, 1)).total_seconds())
+check(got == want, f"video dates: the clock {yr}-{mon:02}-{day:02} {hr:02}:{mi:02}:{sec:02}, big-endian, seconds since 1904 ({got:#x})")
+s.call(syms["hk_mov_time"] | 1, buf, 0x3E8, 4)
+check(struct.unpack(">I", bytes(u.mem_read(buf, 4)))[0] == 0x3E8, "any other value written unchanged (time scale 1000)")
+
 # Free memory on the Version page (features/memstat.c): the allocator's block list, walked
 lv = Live(path); s, syms = lv.s, lv.syms
 rd = lambda a: struct.unpack("<I", bytes(lv.u.mem_read(a, 4)))[0]

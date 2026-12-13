@@ -73,6 +73,12 @@ SYSTEM = [
     (0x1e7f4, 0x266dc, "hk_reclog"),
     (0x1e802, 0x266dc, "hk_reclog"),
     (0x1eab2, 0x266dc, "hk_reclog"),
+    (0x43dec, 0x420e4, "hk_mov_time"),  # video file dates: the clock, not 2002-10-29 (features/movfile.c)
+    (0x43df6, 0x420e4, "hk_mov_time"),
+    (0x43f34, 0x420e4, "hk_mov_time"),
+    (0x43f3e, 0x420e4, "hk_mov_time"),
+    (0x440d0, 0x420e4, "hk_mov_time"),
+    (0x440da, 0x420e4, "hk_mov_time"),
     (0xddfe, 0xdcf0, "hk_meta"),        # video file tags: no "Generalplus" (features/encstep.c)
     # No audio: OFF. The packer task (0xD354) needs audio frames: without them it writes 6-16 video
     # frames and stalls (device tests 2026-12-13). hk_pack_setup / hk_noaudio kept in encstep.c.
@@ -184,7 +190,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/audmem.c", "features/memstat.c", "features/pcview.c", "features/sdlog.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/audmem.c", "features/movfile.c", "features/memstat.c", "features/pcview.c", "features/sdlog.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

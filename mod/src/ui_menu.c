@@ -392,17 +392,20 @@ int hk_text2(uint16_t *canvas, fw_text2_t *td, uint32_t mode)
         char vb[48];
         fmt_s(fmt_s(vb, "Stock "), (const char *)td->str);
         const uint8_t *v = (const uint8_t *)vb;
-        char ub[64], ob[48], rb[40];
+        char ub[64], ob[48], rb[40], mb[48];
         int nx = 0;
-        const uint8_t *ex[3];
+        const uint8_t *ex[4];
         if (uvc_info(ub)) ex[nx++] = (const uint8_t *)ub;   /* facts from the last PC camera session */
         if (off_info(ob)) ex[nx++] = (const uint8_t *)ob;   /* why it last powered off */
         if (rec_info(rb)) ex[nx++] = (const uint8_t *)rb;   /* why the last recordings stopped */
-        int mid = TY(226) + TS(160) / 2 - nx * TS(14), gap = TS(18);
-        draw_text(ours, TX(439) + (TS(256) - text_width(ours)) / 2, ycell_for(mid - gap), C_TEXT);
-        draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(mid + gap), C_DIM);
+        mem_info(mb); ex[nx++] = (const uint8_t *)mb;       /* free memory (features/memstat.c) */
+        int pitch = TS(136) / (nx + 1);               /* lines spread over the card, closer when there are many */
+        if (pitch > TS(36)) pitch = TS(36);
+        int top = TY(226) + TS(160) / 2 - pitch * (nx + 1) / 2;
+        draw_text(ours, TX(439) + (TS(256) - text_width(ours)) / 2, ycell_for(top), C_TEXT);
+        draw_text(v, TX(439) + (TS(256) - text_width(v)) / 2, ycell_for(top + pitch), C_DIM);
         for (int i = 0; i < nx; i++)
-            draw_text(ex[i], TX(439) + (TS(256) - text_width(ex[i])) / 2, ycell_for(mid + gap * (3 + 2 * i)), C_DIM);
+            draw_text(ex[i], TX(439) + (TS(256) - text_width(ex[i])) / 2, ycell_for(top + pitch * (2 + i)), C_DIM);
         return 0;
     }
     /* footer page number: centred on the footer band like the footer icons */

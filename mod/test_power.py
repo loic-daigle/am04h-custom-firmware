@@ -160,5 +160,27 @@ s.stub(0xe1b8, lambda uc: (stops.append(1), 0)[1])
 s.call(0x94e5)
 check(not stops, "stop: no audio stop when audio never started")
 
+# Free memory on the Version page (features/memstat.c): the allocator's block list, walked
+lv = Live(path); s, syms = lv.s, lv.syms
+rd = lambda a: struct.unpack("<I", bytes(lv.u.mem_read(a, 4)))[0]
+def walk():
+    cur, tot, big = rd(0x1769b0 + 8), 0, 0
+    while rd(cur):
+        g = rd(cur) - rd(cur + 4); tot += g; big = max(big, g); cur = rd(cur)
+    return tot, big
+def mem():
+    buf = 0x1f00000                                       # scratch in RAM, past the heap blocks in use
+    s.call(syms["mem_info"] | 1, buf)
+    return bytes(lv.u.mem_read(buf, 64)).split(b"\0")[0].decode()
+mb = lambda b: f"{(b >> 10) >> 10}.{((b >> 10) & 1023) * 10 >> 10}"
+t, b = walk()
+check(mem() == f"RAM free {mb(t)} MB, block {mb(b)}", f"matches a walk of the block list ({mem()!r})")
+p = s.call(0x454fd, 1 << 20)                              # the firmware's own malloc, 1 MB
+t2, b2 = walk()
+check(p and t - t2 >= 1 << 20 and mem() == f"RAM free {mb(t2)} MB, block {mb(b2)}", f"follows a 1 MB allocation ({mem()!r})")
+s.stub(0x936c, lambda uc: 0)
+s.call(syms["hk_enc5"] | 1, 0, 0, 0)
+check(mem() == f"RAM free {mb(t2)} MB, rec block {mb(b2)}", f"after a recording starts: its largest free block ({mem()!r})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

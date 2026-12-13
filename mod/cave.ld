@@ -8,11 +8,13 @@ MEMORY {
     CAVE3 (rx)  : ORIGIN = 0x71E4C, LENGTH = 0x7221E - 0x71E4C
     CAVE4 (rx)  : ORIGIN = 0x73588, LENGTH = 0x73944 - 0x73588
     CAVE5 (rx)  : ORIGIN = 0x75154, LENGTH = 0x75458 - 0x75154
+    CAVE6 (rx)  : ORIGIN = 0x75C2C, LENGTH = 0x75EF8 - 0x75C2C
 }
 SECTIONS {
     .text2 : { */menu.c.o(.text .text.* .rodata .rodata.*) */usbname.c.o(.text .text.* .rodata .rodata.*) */audstep.c.o(.text .text.* .rodata .rodata.*) } > CAVE2
     .text3 : { */keymap.c.o(.text .text.* .rodata .rodata.*) */remote.c.o(.text .text.* .rodata .rodata.*) */crosshair.c.o(.text .text.* .rodata .rodata.*) } > CAVE3
     .text5 : { */uvc.c.o(.text .text.* .rodata .rodata.*) */idle.c.o(.text .text.* .rodata .rodata.*) */dashcam.c.o(.text .text.* .rodata .rodata.*) } > CAVE5
+    .text6 : { */memstat.c.o(.text .text.* .rodata .rodata.*) */usbfix.c.o(.text .text.* .rodata .rodata.*) */defaults.c.o(.text .text.* .rodata .rodata.*) } > CAVE6
     .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) */encstep.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
     .text : { KEEP(*(.text.hook*)) *(.text*) *(.rodata*) } > CAVE
     .data : { *(.data*) } > CAVE

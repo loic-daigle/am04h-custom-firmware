@@ -94,8 +94,8 @@ happen:
   works as OK in menus.
 * The live-view date/time follows the date stamp setting, and every corner item sits at the same margin.
 
-**Setup > Version** shows our version, the stock one, why the microscope last powered off and
-the last recording events. Handy when reporting a problem.
+**Setup > Version** shows our version, the stock one, why the microscope last powered off, the
+last recording events and free memory. Handy when reporting a problem.
 
 ## Known issues
 

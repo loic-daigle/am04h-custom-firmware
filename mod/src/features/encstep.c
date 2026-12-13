@@ -14,7 +14,13 @@ static __attribute__((noinline)) int enc_try(uint32_t fn, int step, uint32_t a, 
     if (r < 0 && !enc_step) enc_step = (uint8_t)step;   /* the innermost failure (audio inside encoder start) */
     return r;
 }
-int hk_enc5(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x936d, 5, a, b, c); }
+void mem_mark_rec(void);                              /* memstat.c */
+int hk_enc5(uint32_t a, uint32_t b, uint32_t c)
+{
+    int r = enc_try(0x936d, 5, a, b, c);
+    mem_mark_rec();
+    return r;
+}
 int hk_enc6(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0xe0b9, 6, a, b, c); }
 
 /* push a code onto the record log (offlog.c shows it) */

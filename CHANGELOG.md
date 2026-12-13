@@ -12,7 +12,8 @@ Compared with the stock Annlov AM04H firmware.
   icons and an anti-aliased font; each setting's current value shown on its row.
 - Boot and power-off screens at full resolution, with the firmware version (stock stretched a
   640×480 JPEG).
-- Live view: hi-res status icons, recording timer, date stamp and badges, all at one margin.
+- Live view: hi-res status icons, recording timer, date stamp and badges, all at one margin. The
+  timer only shows while recording (stock showed the dashcam's 10-minute loop length otherwise).
 - Message cards, USB mode screen, playback file name and date, and the SD card update screen
   with a progress bar.
 - Playback OK button with rounded play / pause icons.

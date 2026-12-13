@@ -127,12 +127,16 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     int mode = cfg_get(CFG_OSD);
     if (mode == 1 || !font_ok()) { fw_timer(fb, t, x, y, red); return; }
     if (mode == 2) return;
+    /* video mode, not recording: stock shows the loop-recording segment length there (00:10:00,
+     * the fallback with loop recording off), which means nothing on a microscope: nothing shown.
+     * Playback keeps its position timer. */
+    if (!red && *(volatile uint16_t *)0x1941c0 == 0x100) return;
     char s[12], *p = s;
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
     int asc = font_ascent();
-    int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * 3;
+    int w = g_text_tab(fb, s, 0, 0, 0, 0) + asc * (red ? 3 : 2);   /* the dot's space only with the dot */
     (void)y;                                      /* top centre, at the common edge margin */
-    pill_text(fb, s, (FB_W - w) / 2, EDGE, red && !(OSD_BLINK & 1) ? 1 : 2);
+    pill_text(fb, s, (FB_W - w) / 2, EDGE, red ? (!(OSD_BLINK & 1) ? 1 : 2) : 0);
 }
 
 void hk_stamp(uint16_t *fb)

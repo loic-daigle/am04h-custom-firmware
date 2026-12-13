@@ -56,7 +56,7 @@ void idle_activity(int how)
     if (how == IDLE_WAKE_NOW) fw_lcd(1);                 /* as a front key does (0xF7BC) */
     /* the idle task turns the screen back on. Only when it is dark: KEYS_SEEN is the key task's
      * own press state, and motion (a hand, the press itself shaking the stand) set it in the
-     * middle of a press, which was then lost (device: OK did not stop recordings, RECLOG.TXT
+     * middle of a press, which was then lost (device: OK did not stop recordings, LOG.TXT
      * showed "LCD ON" with no key event). */
     else if (how == IDLE_WAKE_TASK && LCD_DARK) KEYS_SEEN = 3;
 }

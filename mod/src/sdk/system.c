@@ -50,7 +50,7 @@ __attribute__((naked)) uint32_t hk_poweroff(void)              /* r0-r3 passed o
         "b poweroff_c\n");
 }
 
-/* while recording, every 5 s, to RECLOG.TXT: frames shown, our OSD drawing time per frame and the
+/* while recording, every 5 s, to LOG.TXT: frames shown, our OSD drawing time per frame and the
  * longest gap between two key-task scans (device: OK presses were lost, "msg send err" on the
  * peripheral task's queue while recording) */
 extern uint32_t osd_ms;
@@ -128,7 +128,7 @@ static void dispatch(uint16_t *p, int ev)
         *p = 0;
         return;
     }
-    ((int (*)(const char *, uint32_t, uint32_t, uint32_t))0x266dd)("key %d ev %d dur %d\r\n", i, (uint32_t)ev, (uint32_t)dur);  /* RECLOG.TXT */
+    ((int (*)(const char *, uint32_t, uint32_t, uint32_t))0x266dd)("key %d ev %d dur %d\r\n", i, (uint32_t)ev, (uint32_t)dur);  /* LOG.TXT */
     /* OK released in the video state: always a tap. The stock handler (0xF249) toggles recording
      * only for a press of <= 24 scan ticks and ignores longer ones there; while recording the key
      * task runs late and a tap could measure longer (device: OK did not stop a recording, the
@@ -298,7 +298,7 @@ void hk_keyscan(void)
     uint32_t v = HELD_ADC, now = fw_ticks();
     {   /* while recording, the raw key ADC (KTAB+0 >> 4) and the decoded value, when they change:
          * front keys are missed during recordings, the remote (IR, its own pin) is not; the mic
-         * uses the same ADC then. RECLOG.TXT */
+         * uses the same ADC then. LOG.TXT */
         static uint32_t last_raw = 0xffff, last_v = 0xffff;
         uint32_t raw = *(volatile uint16_t *)KTAB >> 4;
         if (*(volatile uint8_t *)0x16a3a8 && (raw + 40 < last_raw || raw > last_raw + 40 || v != last_v)) {

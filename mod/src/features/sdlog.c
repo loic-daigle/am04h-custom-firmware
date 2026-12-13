@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Firmware log on the SD card: C:\RECLOG.TXT.
+ * Firmware log on the SD card: C:\LOG.TXT.
  *
  * The firmware prints a running log through one function (0x266DC): it formats each line with
  * vsnprintf (0x7D838, called at 0x2670A) into a 512-byte buffer, then sends it to the serial
@@ -60,11 +60,11 @@ int hk_logline(char *buf, uint32_t size, const char *fmt, void *ap)
     return n;
 }
 
-/* the new part of the ring to C:\RECLOG.TXT */
+/* the new part of the ring to C:\LOG.TXT */
 void sdlog_flush(void)
 {
     if (!ring || total == flushed) return;
-    int fd = fw_open("C:\\RECLOG.TXT", 0x402);
+    int fd = fw_open("C:\\LOG.TXT", 0x402);
     if (fd < 0) return;
     fw_lseek(fd, 0, 2);
     if (total - flushed > RING) {                     /* overwritten before it was written */

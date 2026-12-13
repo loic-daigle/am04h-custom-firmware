@@ -6,7 +6,7 @@ void rec_note(uint8_t code);                          /* encstep.c: record log *
  * `size` (66 KB when recording), which 0x9914 takes as ONE 16-aligned block of 6 x size
  * (396 KB) and points [audio info +0x18 .. +0x2C] at base + i x size. The recorder leaves only
  * ~600 KB of the heap, in pieces: after a visit to the menus no piece held 396 KB although
- * ~590 KB were free (device RECLOG.TXT, 2026-12-13: holes of 139, 97, 150 and 198 KB), so the
+ * ~590 KB were free (device LOG.TXT, 2026-12-13: holes of 139, 97, 150 and 198 KB), so the
  * audio failed (log 20). The six buffers are used one by one, so when the one block does not
  * fit, six separate ones are taken; hk_aud_free (0x9968's free at 0x9982) then frees all six. */
 #define fw_malloc_align ((void *(*)(uint32_t, uint32_t))0x45591)

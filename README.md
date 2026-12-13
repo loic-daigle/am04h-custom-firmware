@@ -105,7 +105,7 @@ happen:
 * The live-view date/time follows the date stamp setting, and every corner item sits at the same margin.
 
 **Setup > Version** shows our version, the stock one, the last recording events and free memory.
-The card also gets `RECLOG.TXT`, a log of what happened around each recording. Attach it when
+The card also gets `LOG.TXT`, a log of what happened around each recording. Attach it when
 reporting a problem; it is safe to delete.
 
 ## Known issues

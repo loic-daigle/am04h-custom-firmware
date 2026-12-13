@@ -291,8 +291,8 @@ check(ops == [], "not while recording")
 lv.u.mem_write(0x16a3a8, b"\0")
 s.call(syms["sdlog_tick"] | 1)
 txt = written.decode(errors="replace")
-check([o[0] for o in ops] == ["open", "lseek", "write", "close"] and ops[0][1:] == ("C:\\RECLOG.TXT", 0x402) and ops[1][2] == 2,
-      f"after the recording: C:\\RECLOG.TXT opened to append, written, closed ({ops})")
+check([o[0] for o in ops] == ["open", "lseek", "write", "close"] and ops[0][1:] == ("C:\\LOG.TXT", 0x402) and ops[1][2] == 2,
+      f"after the recording: C:\\LOG.TXT opened to append, written, closed ({ops})")
 check("power on (custom firmware" in txt and "] Video Record Fail\n" in txt and "\r" not in txt, f"the text: header, timestamped line ({txt!r})")
 ops.clear(); written.clear()
 s.call(syms["sdlog_flush"] | 1)

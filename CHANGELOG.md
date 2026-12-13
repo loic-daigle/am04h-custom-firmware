@@ -30,7 +30,7 @@ Compared with the stock Annlov AM04H firmware.
 - **Sharper PC camera:** JPEG quality 85 instead of 50 (Tools > PC camera quality).
 - **Recording feedback:** stopping a video shows "Saving…" until the file is closed, then
   "Saved!" for 2 s.
-- **SD card log:** `RECLOG.TXT` on the card records what the firmware did around each recording
+- **SD card log:** `LOG.TXT` on the card records what the firmware did around each recording
   (start, stop, failures, key presses), to help report problems. Safe to delete.
 - **Setup > Version** shows the last recording events and free memory, to help report problems.
 

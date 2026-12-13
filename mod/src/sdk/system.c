@@ -50,6 +50,22 @@ __attribute__((naked)) uint32_t hk_poweroff(void)              /* r0-r3 passed o
         "b poweroff_c\n");
 }
 
+/* while recording, every 5 s, to RECLOG.TXT: frames shown, our OSD drawing time per frame and the
+ * longest gap between two key-task scans (device: OK presses were lost, "msg send err" on the
+ * peripheral task's queue while recording) */
+extern uint32_t osd_ms;
+static uint32_t perf_t, perf_n, scan_last, scan_gap;
+static void perf_frame(void)
+{
+    uint32_t now = fw_ticks();
+    perf_n++;
+    if (now - perf_t < 5000) return;
+    if (*(volatile uint8_t *)0x16a3a8 && perf_n)
+        ((int (*)(const char *, uint32_t, uint32_t, uint32_t))0x266dd)(
+            "perf: %d frames/5s, osd %d ms/frame, key task max gap %d ms\r\n", perf_n, osd_ms / perf_n, scan_gap);
+    perf_t = now; perf_n = 0; osd_ms = 0; scan_gap = 0;
+}
+
 int hk_present(void *queue, uint16_t *frame)
 {
     if (!inited) {
@@ -58,6 +74,7 @@ int hk_present(void *queue, uint16_t *frame)
             if ((*f)->init) (*f)->init();
     }
     frames++;
+    perf_frame();
 #ifdef USB_PROBE
     probe_frame(frame);
 #endif
@@ -113,10 +130,20 @@ static void dispatch(uint16_t *p, int ev)
      * only for a press of <= 24 scan ticks and ignores longer ones there; while recording the key
      * task runs late and a tap could measure longer (device: OK did not stop a recording, the
      * remote did). Stock does nothing for a longer OK in that state, so nothing is lost. */
-    if ((int)i == 3 && ev == KEV_RELEASE && dur > 24 && *(volatile uint16_t *)0x1941c0 == 0x100) *p = dur = 3;
     if (keymap_run((int)i, dur)) { *p = 0; dbg_swallowed++; return; }    /* features/keymap.c */
     for (const feature_t *const *f = features; *f; f++)
         if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }
+    /* only a press that reaches the stock OK handler (not one our key map or a feature took, such
+     * as saving a calibration) */
+    if ((int)i == 3 && ev == KEV_RELEASE && *(volatile uint16_t *)0x1941c0 == 0x100) {
+        /* a second OK within 3 s of a start / stop is ignored: a stop takes up to 2 s (the audio
+         * task's buffer), and a press meanwhile started a new recording (device, MOVI0037) */
+        static uint32_t ok_at; static uint8_t ok_seen;
+        uint32_t now = fw_ticks();
+        if (ok_seen && now - ok_at < 3000) { *p = 0; return; }
+        ok_seen = 1; ok_at = now;
+        if (dur > 24) *p = 3;
+    }
     kfn_t fn = orig[ev][i];
     dbg_orig_in++;
     if (fn) fn(p);
@@ -230,6 +257,9 @@ void zoom_watchdog(void);
 void sdlog_tick(void);
 void hk_keyscan(void)
 {
+    uint32_t t0 = fw_ticks();
+    if (scan_last && t0 - scan_last > scan_gap) scan_gap = t0 - scan_last;
+    scan_last = t0;
     fw_keyscan();
     zoom_watchdog();
     sdlog_tick();                                /* features/sdlog.c: the log to the SD card */

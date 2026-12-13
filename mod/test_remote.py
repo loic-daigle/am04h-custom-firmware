@@ -1,3 +1,4 @@
+import struct
 #!/usr/bin/env python3
 """test_remote.py - IR remote keys through the key map, and the USB menu (features/remote.c,
 sdk/system.c hk_usb_menu / hk_keymode).
@@ -78,6 +79,16 @@ check(m == ["0x7029", "0x7001"], f"OK held 30 ticks in the video state toggles r
 lv.state(0x101)
 m = [hex(x) for x in lv.key(3, 30)]
 check(m == ["0x7001"], f"photo state: a longer OK keeps its stock meaning, not made a tap ({m})")
+
+# a second OK within 3 s of a start / stop is ignored (a stop takes up to 2 s)
+lv = Live(path); lv.state(0x100)
+TICK = 0x18aa14 + 0x30
+t0 = struct.unpack("<I", bytes(lv.u.mem_read(TICK, 4)))[0]
+a = [hex(x) for x in lv.key(3, 3)]
+b = [hex(x) for x in lv.key(3, 3)]
+lv.u.mem_write(TICK, struct.pack("<I", t0 + 3100))
+c = [hex(x) for x in lv.key(3, 3)]
+check("0x7001" in a and b == [] and "0x7001" in c, f"OK: start, an immediate second press ignored, one 3 s later goes through ({a}, {b}, {c})")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

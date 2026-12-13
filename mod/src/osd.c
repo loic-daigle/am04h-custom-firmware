@@ -53,7 +53,15 @@ static void stock_slot(uint16_t *fb, const fw_desc_t *d, const uint16_t *img)
         }
 }
 
+static void osd_draw(uint16_t *fb);
+uint32_t osd_ms;                                     /* time spent drawing, for the perf line (sdk/system.c) */
 void hk_osd(uint16_t *fb)
+{
+    uint32_t t = sys_ticks();
+    osd_draw(fb);
+    osd_ms += sys_ticks() - t;
+}
+static void osd_draw(uint16_t *fb)
 {
     int mode = cfg_get(CFG_OSD);
     if (mode == 1) { fw_osd_draw(fb); return; }

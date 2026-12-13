@@ -42,10 +42,9 @@ static uint8_t rec_seen;
 uint32_t hk_remote_rec(uint32_t a)
 {
     uint32_t now = sys_ticks();
-    if (rec_seen && now - rec_at < 3000) { rec_note(31); return 0; }   /* record log: ignored repeat */
+    if (rec_seen && now - rec_at < 3000) return 0;
     rec_seen = 1;
     rec_at = now;
-    rec_note(30);                                 /* record log: remote record key */
     if (keymap_run(1, 3)) return 0;
     return fw_rec(a);
 }

@@ -164,5 +164,37 @@ s.stub(0x936c, lambda uc: 0)
 s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 check(mem() == f"RAM free {mb(t2)} MB, rec block {mb(b2)}", f"after a recording starts: its largest free block ({mem()!r})")
 
+# Firmware log to the SD card (features/sdlog.c): lines copied, written out after a recording event
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+s.call(syms["sdlog_tick"] | 1)                            # first key-task tick: the ring is made
+ops, written = [], bytearray()
+def cstr(a): return bytes(u.mem_read(a, 64)).split(b"\0")[0].decode()
+s.stub(0x5a750, lambda uc: (ops.append(("open", cstr(uc.reg_read(UC_ARM_REG_R0)), uc.reg_read(UC_ARM_REG_R1))), 3)[1])
+s.stub(0x5a6cc, lambda uc: (ops.append(("lseek", uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R2))), 0)[1])
+def wr(uc):
+    n = uc.reg_read(UC_ARM_REG_R2); written.extend(bytes(u.mem_read(uc.reg_read(UC_ARM_REG_R1), n))); ops.append(("write", n)); return n
+s.stub(0x5a9e8, wr)
+s.stub(0x5a1ac, lambda uc: (ops.append(("close", uc.reg_read(UC_ARM_REG_R0))), 0)[1])
+BUF, FMT = 0x1f00000, 0x1f00200
+u.mem_write(FMT, b"Video Record Fail\r\n\0")
+n = s.call(syms["hk_logline"] | 1, BUF, 0x200, FMT, 0)
+check(n == 19 and cstr(BUF) == "Video Record Fail\r\n", f"the firmware's line is formatted as before ({n}, {cstr(BUF)!r})")
+s.call(syms["sdlog_tick"] | 1)
+check(ops == [], "nothing written without a recording event")
+s.call(syms["rec_note"] | 1, 7)
+lv.u.mem_write(0x16a3a8, b"\1")                         # still recording: wait
+s.call(syms["sdlog_tick"] | 1)
+check(ops == [], "not while recording")
+lv.u.mem_write(0x16a3a8, b"\0")
+s.call(syms["sdlog_tick"] | 1)
+txt = written.decode(errors="replace")
+check([o[0] for o in ops] == ["open", "lseek", "write", "close"] and ops[0][1:] == ("C:\\RECLOG.TXT", 0x402) and ops[1][2] == 2,
+      f"after the recording: C:\\RECLOG.TXT opened to append, written, closed ({ops})")
+check("power on (custom firmware" in txt and "] Video Record Fail\n" in txt and "\r" not in txt, f"the text: header, timestamped line ({txt!r})")
+ops.clear(); written.clear()
+s.call(syms["sdlog_flush"] | 1)
+check(ops == [], "nothing new: no write")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

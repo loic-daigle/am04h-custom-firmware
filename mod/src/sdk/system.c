@@ -33,6 +33,7 @@ uint32_t poweroff_c(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     shutting_down = 1;
     off_note(poweroff_caller);
+    sdlog_flush();                               /* features/sdlog.c: the log up to now */
     return fw_poweroff_first(a0, a1, a2, a3);
 }
 /* at 0x1435A, 0x14355 has pushed 8 registers and taken 0x28 bytes: its caller's return
@@ -220,10 +221,12 @@ void sys_menu_moved(void)
 }
 
 void zoom_watchdog(void);
+void sdlog_tick(void);
 void hk_keyscan(void)
 {
     fw_keyscan();
     zoom_watchdog();
+    sdlog_tick();                                /* features/sdlog.c: the log to the SD card */
 #ifdef USB_PROBE
     probe_scan();
 #endif

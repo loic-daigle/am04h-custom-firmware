@@ -27,8 +27,10 @@ int hk_enc6(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0xe0b9, 6, a, b
 uint8_t cfg_get(int i);
 void cfg_set(int i, uint8_t v);
 #define CFG_RECLOG 23                                  /* mod.h: last 4 record events, newest first */
+extern uint8_t sdlog_pending;
 void rec_note(uint8_t code)
 {
+    sdlog_pending = 1;                                 /* features/sdlog.c: write the log out */
     for (int k = CFG_RECLOG + 3; k > CFG_RECLOG; k--) cfg_set(k, cfg_get(k - 1));
     cfg_set(CFG_RECLOG, code);
 }

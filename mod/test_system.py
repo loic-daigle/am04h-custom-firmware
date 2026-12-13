@@ -326,6 +326,7 @@ def main(path, out):
     u.mem_write(0x1941c0, struct.pack('<H', 0x100))
     if cfg_set: s.call(cfg_set, 0, 0)
     before = show()
+    s.stub(0x5a750, ret=0xffffffff)             # the SD log's file open (features/sdlog.c): no card here
     s.call(syms["hk_poweroff"] | 1, 0, 0, 0, 0)
     after = show()
     px = lambda b: struct.unpack_from('<H', b, (300 * W + 512 + 40) * 2)[0]

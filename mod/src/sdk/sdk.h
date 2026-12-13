@@ -77,6 +77,7 @@ char *fmt_u(char *p, uint32_t v);          /* decimal, returns end */
 char *fmt_s(char *p, const char *s);
 
 /* ------------------------------------------------------------------ system */
+void sdlog_flush(void);
 void off_note(uint32_t caller);             /* features/offlog.c: power off starting */
 uint32_t sys_usb_left(void);
 /* USB replug diagnostics (build with MOD_DEFINES=USB_PROBE, features/debug.c): step markers */

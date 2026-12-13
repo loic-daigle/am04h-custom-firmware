@@ -3,7 +3,7 @@
 Custom firmware for the **Annlov AM04H** 7" USB-C digital microscope (Generalplus GPCV5168B).
 
 **[Download the latest release](https://github.com/loic-daigle/am04h-custom-firmware/releases/latest)** ·
-[What changed](CHANGELOG.md) · [Install](#install) · [Back to stock](#back-to-stock)
+[What changed](CHANGELOG.md) · [Install](#install) · [Back to stock](#back-to-stock) · [Contribute](CONTRIBUTING.md)
 
 It is **our own C code running inside the stock firmware**. The stock code still does what it
 does well: camera, video and photo encoding, SD card, USB and the mode switching. Our code (about
@@ -119,7 +119,7 @@ sensor, stock firmware version), so on anything other than an AM04H:
   necessarily yours: your own dump is your real way back.
 
 Tried it on another microscope? Please open an issue with the model, the board name and whether
-it worked.
+it worked. See [CONTRIBUTING.md](CONTRIBUTING.md) for other ways to help.
 
 ## Known issues
 

@@ -158,7 +158,8 @@ off. Attach it when reporting a problem; it is safe to delete.
 2. Copy it to the root of the microscope's SD card. Keep the name exactly `gp_cardvr_upgrade.bin`.
 3. Insert the card and power on. The update screen shows a progress bar; do not power off until
    it is done.
-4. Remove the file from the card afterwards.
+4. Delete the file from the card afterwards: while it is there, the microscope updates again at
+   every power-on.
 
 Your settings are kept. Setup > Version shows the installed version.
 

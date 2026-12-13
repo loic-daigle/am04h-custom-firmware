@@ -257,6 +257,16 @@ void zoom_watchdog(void);
 void sdlog_tick(void);
 void hk_keyscan(void)
 {
+    /* The peripheral task (keys, idle; table at 0xAECE8, priority 2 -> FreeRTOS 5: the create
+     * wrapper 0x463B8 adds 3) sits below the video encoder and the software timers (6). While
+     * recording it went up to 1.5 s without running (device perf log), and the key scan only
+     * samples the ADC every 8th run, so most OK taps were never seen. It does little per scan:
+     * once, from inside it, it moves itself to 7 with vTaskPrioritySet (0x47CF8, NULL = itself). */
+    static uint8_t raised;
+    if (!raised) {
+        raised = 1;
+        ((void (*)(void *, uint32_t))0x47cf9)(0, 7);
+    }
     uint32_t t0 = fw_ticks();
     if (scan_last && t0 - scan_last > scan_gap) scan_gap = t0 - scan_last;
     scan_last = t0;

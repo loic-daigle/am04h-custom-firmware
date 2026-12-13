@@ -121,5 +121,24 @@ check(m == ["0x7029", "0x7001"], f"both tasks scanning: one tap, one toggle ({m}
 m = tap(0, "rec_keyscan")
 check(m == [], f"not recording: the display task does not scan (the key task does, as before) ({m})")
 
+# "Saving..." from an accepted stop until the recording flag drops (osd.c rec_stopping)
+lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+lv.state(0x100)
+lv.key(3, 3)
+check(s.call(syms["rec_stopping"] | 1) == 0, "OK that starts a recording: no Saving...")
+lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+lv.state(0x100); u.mem_write(0x16a3a8, b"\x01")
+lv.key(3, 3)
+a = s.call(syms["rec_stopping"] | 1)
+u.mem_write(0x16a3a8, b"\x00"); b = s.call(syms["rec_stopping"] | 1)
+check(a == 1 and b == 0, f"OK that stops one: Saving... until the recording flag drops ({a}, {b})")
+lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+lv.state(0x100); u.mem_write(0x16a3a8, b"\x01")
+s.call(syms["hk_remote_rec"] | 1, 1)
+a = s.call(syms["rec_stopping"] | 1)
+t = struct.unpack("<I", bytes(u.mem_read(TICK, 4)))[0]; u.mem_write(TICK, struct.pack("<I", t + 10500))
+b = s.call(syms["rec_stopping"] | 1)
+check(a == 1 and b == 0, f"remote stop: Saving... too, never more than 10 s ({a}, {b})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

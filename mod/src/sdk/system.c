@@ -107,6 +107,7 @@ static int cur_repeat;
 int sys_key_repeat(void) { return cur_repeat; }
 uint32_t sys_ticks(void) { return fw_ticks(); }
 
+void rec_stop_mark(void);
 static void dispatch(uint16_t *p, int ev)
 {
     dbg_keys++;
@@ -145,6 +146,7 @@ static void dispatch(uint16_t *p, int ev)
         if (ok_seen && now - ok_at < 3000) { *p = 0; return; }
         ok_seen = 1; ok_at = now;
         if (dur > 24) *p = 3;
+        rec_stop_mark();                           /* osd.c: "Saving..." if this stops one */
     }
     kfn_t fn = orig[ev][i];
     dbg_orig_in++;

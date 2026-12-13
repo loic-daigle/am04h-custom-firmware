@@ -39,6 +39,7 @@ REMOTE(hk_remote_down, KEY_DOWN, fw_down)
  * recording right after a stop, device 2026-12-13) */
 static uint32_t rec_at;
 static uint8_t rec_seen;
+void rec_stop_mark(void);
 uint32_t hk_remote_rec(uint32_t a)
 {
     uint32_t now = sys_ticks();
@@ -46,6 +47,7 @@ uint32_t hk_remote_rec(uint32_t a)
     rec_seen = 1;
     rec_at = now;
     if (keymap_run(1, 3)) return 0;
+    rec_stop_mark();                               /* osd.c: "Saving..." if this stops one */
     return fw_rec(a);
 }
 

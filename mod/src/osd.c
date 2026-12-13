@@ -130,6 +130,23 @@ static void pill_text(uint16_t *fb, const char *s, int x, int y, int dot)
     g_text_tab(fb, s, tx, y + h / 2 + asc * 36 / 100, C_TEXT, 1);
 }
 
+/* A stop takes 0.4-2.8 s on the device (the app task handles the message late while recording,
+ * then the encoder, audio and file close). From the accepted press until the recording flag
+ * drops, the timer pill reads "Saving..." instead, so the press is seen to be taken. */
+static volatile uint32_t stop_at;          /* the tick of the accepted press */
+static volatile uint8_t stop_on;           /* a stop is pending */
+void rec_stop_mark(void)
+{
+    if (*(volatile uint8_t *)0x16a3a8 && *(volatile uint16_t *)0x1941c0 == 0x100)
+        stop_at = sys_ticks(), stop_on = 1;
+}
+int rec_stopping(void)
+{
+    if (!stop_on) return 0;
+    if (!*(volatile uint8_t *)0x16a3a8 || sys_ticks() - stop_at > 10000) { stop_on = 0; return 0; }
+    return 1;
+}
+
 void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
 {
     int mode = cfg_get(CFG_OSD);
@@ -139,6 +156,12 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
      * the fallback with loop recording off), which means nothing on a microscope: nothing shown.
      * Playback keeps its position timer. */
     if (!red && *(volatile uint16_t *)0x1941c0 == 0x100) return;
+    if (red && rec_stopping()) {
+        int w = g_text_tab(fb, "Saving...", 0, 0, 0, 0) + font_ascent() * 2;
+        (void)y;
+        pill_text(fb, "Saving...", (FB_W - w) / 2, EDGE, 0);
+        return;
+    }
     char s[12], *p = s;
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
     int asc = font_ascent();

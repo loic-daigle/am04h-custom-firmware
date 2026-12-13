@@ -124,3 +124,12 @@ first): stock still powers off at 32 scans, fixed build never.
 | Auto-record at power-on | `0xFE20` (power line low + wake flag 0x16E3B0) -> 0x7007 | records after a bump wake | wake flag read (0xFE32) says no |
 | Reverse camera | `0x10510`: GPIO 0x45 (rear sensor), 0x44 (reverse gear) | switches the display | not polled (0x1097A) |
 | Kept | low battery shutdown, auto power off (setting), G-sensor "time over" power off (only after a wake, now never) | | |
+
+## No audio recording
+
+The microscope has no microphone, but the dashcam SDK always records an audio track:
+`video_encode_preview_start` (0x9B20) writes 1 to the audio info (`*0x15C530`), and encoder
+start (0x936C) then starts the audio task (0xE0B8), which allocates ~400 KB of buffers
+(0x9914). `hk_noaudio` (hook at 0x9BC4, `features/encstep.c`) clears the audio info just before
+the encoder's preview start, so encoder start skips audio (0x9380) and stop skips it too
+(0x94F0 checks the "audio started" flag). Tested in `test_power.py` against the real 0x936C.

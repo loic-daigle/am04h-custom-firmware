@@ -138,5 +138,27 @@ else:
     off = unplug(scans=420)
     check(off is not None and off * 33 > 10000, f"USB-mode flag still set after 10 s: the stock power-off comes back, never stuck on ({off} scans)")
 
+# No audio: the microscope has no microphone; recording must not start the audio task
+lv = Live(path); s, syms = lv.s, lv.syms
+aud = struct.unpack("<I", bytes(lv.u.mem_read(0x15c530, 4)))[0]
+st = struct.unpack("<I", bytes(lv.u.mem_read(0x15c52c + 8, 4)))[0]
+lv.u.mem_write(aud, struct.pack("<I", 1))                 # what preview start (0x9B20) leaves
+s.stub(0x9448, lambda uc: 0)
+s.call(syms["hk_noaudio"] | 1)
+check(struct.unpack("<I", bytes(lv.u.mem_read(aud, 4)))[0] == 0, "encoder preview start: audio marked off")
+calls = []
+s.stub(0xe0b8, lambda uc: (calls.append(1), 0)[1])
+lv.u.mem_write(st + 4, struct.pack("<I", 0x100))          # encoder already running, audio not started
+r = s.call(0x936d)
+check(r == 0 and not calls, f"encoder start succeeds without starting audio (r={r:#x}, audio starts={len(calls)})")
+lv.u.mem_write(aud, struct.pack("<I", 1)); lv.u.mem_write(st + 4, struct.pack("<I", 0x100))
+s.call(0x936d)
+check(calls, "(control: with audio marked on, the stock path starts audio)")
+lv.u.mem_write(st + 4, struct.pack("<I", 0x100))
+stops = []
+s.stub(0xe1b8, lambda uc: (stops.append(1), 0)[1])
+s.call(0x94e5)
+check(not stops, "stop: no audio stop when audio never started")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

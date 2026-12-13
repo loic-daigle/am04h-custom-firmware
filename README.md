@@ -106,6 +106,21 @@ happen:
 The card also gets `LOG.TXT`: the firmware's own log, written after recordings and at power
 off. Attach it when reporting a problem; it is safe to delete.
 
+## Compatibility
+
+Made and tested on one microscope: an **Annlov AM04H** whose main board is marked
+**DM9H-MAIN-V7** (Generalplus GPCV5168B, 2 MB SPI flash, 1024×600 screen). In theory it should
+also work on other microscopes built on the same DM9H-MAIN-V7 board, since the firmware is made
+for that board, but **none has been tested**. Another unit can still differ (screen, camera
+sensor, stock firmware version), so on anything other than an AM04H:
+* check the board name on the main board first;
+* dump your own flash with an SPI programmer before updating, so you can restore it;
+* know that the back-to-stock file is the stock firmware of the AM04H it was made from, not
+  necessarily yours: your own dump is your real way back.
+
+Tried it on another microscope? Please open an issue with the model, the board name and whether
+it worked.
+
 ## Known issues
 
 * [#1](https://github.com/loic-daigle/am04h-custom-firmware/issues/1) Replugging the cable after

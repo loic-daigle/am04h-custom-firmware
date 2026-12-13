@@ -40,6 +40,7 @@ int hk_boot_post(uint32_t msg, void *buf)
         uint16_t *fb = (uint16_t *)buf;
         g_fill(fb, 0, 0, FB_W, FB_H, C_BLACK, 16);
         g_iconc(fb, e, d, (FB_W - e->w) / 2, e->extra, 16);
+        asset_drop(KEY_BOOT);                       /* drawn: give its 316 KB back to the heap */
         const char *v = "Custom firmware " MOD_VERSION;
         g_text(fb, v, (FB_W - g_text_width(v)) / 2, FB_H - 34, RGB(110, 114, 124), 16);
     }

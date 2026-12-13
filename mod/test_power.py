@@ -1,3 +1,4 @@
+import struct
 #!/usr/bin/env python3
 """test_power.py - why the device last powered off (features/offlog.c): the power-off hook reads
 who called it from the stack; the four power-off messages (0x7006) note why; "after USB" within
@@ -108,19 +109,21 @@ for fmt in (0xa4f18, 0xa5034, 0xa4ea4, 0xa5164):
 check(rec() == "Record log: 16 70 13 8", f"only the last four kept; record fail with no encoder step known is 70 ({rec()!r})")
 
 # "Record fail": which step of video_encode_start (0x9C54) failed is stored as 70 + step
-s.stub(0x91b4, lambda uc: 0)
-s.stub(0x9328, lambda uc: 0xfffffffb)                     # packer send fails...
-s.call(syms["hk_enc1"] | 1, 0, 0, 0); s.call(syms["hk_enc2"] | 1, 0, 0, 0)
-r = s.call(syms["hk_enc3"] | 1, 0, 0, 0)
-check(r == 0xfffffffb, "the wrapped step's own result is passed back unchanged")
+s.stub(0xe0b8, lambda uc: 0xffffffff)                     # audio start fails inside encoder start...
+# encoder start (0x936C) replaced by: push {lr}; ldr r3, =hk_enc6; blx r3; r0 = -1; pop {pc}
+lv.u.mem_write(0x936c, struct.pack("<6HI", 0xb500, 0x4b02, 0x4798, 0x2000, 0x3801, 0xbd00, syms["hk_enc6"] | 1))
+r = s.call(syms["hk_enc5"] | 1, 0, 0, 0)
+check(r == 0xffffffff, "the wrapped step's own result is passed back unchanged")
 s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
-check(rec().startswith("Record log: 73 "), f"...on the main file: 73 ({rec()!r})")
-s.stub(0x9328, lambda uc: 0)
+check(rec().startswith("Record log: 76 "), f"...the innermost step is kept: audio start, 76 ({rec()!r})")
 s.stub(0x936c, lambda uc: 0xffffffff)
 s.call(syms["hk_reclog"] | 1, 0x82e80, 0, 0, 0)           # "[%s] OSMbox ack Fail!!!"
-s.call(syms["hk_enc1"] | 1, 0, 0, 0); s.call(syms["hk_enc3"] | 1, 0, 0, 0); s.call(syms["hk_enc5"] | 1, 0, 0, 0)
+s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
-check(rec().startswith("Record log: 75 17 73"), f"a new attempt starts clean; encoder mailbox ack failure (17), then 75 ({rec()!r})")
+check(rec().startswith("Record log: 75 17 76"), f"a new attempt starts clean; mailbox ack failure (17), then 75 ({rec()!r})")
+s.stub(0x9914, lambda uc: 0xffffffff)                     # audio task: buffer allocation fails
+s.call(syms["hk_aud_alloc"] | 1, 0x60000, 0, 0)
+check(rec().startswith("Record log: 20 75"), f"audio buffer allocation failure is 20 ({rec()!r})")
 
 if "--stock" in sys.argv:
     off = unplug()

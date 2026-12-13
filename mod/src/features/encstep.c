@@ -1,22 +1,28 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Which step of video_encode_start (0x9C54) failed: each step's call is wrapped and the last
  * failing step kept in enc_step, which the record log (offlog.c) stores as 70 + step with
- * "Record fail". Steps: 1/2 packer setup main/rear (0x91B4), 3/4 packer send main/rear (0x9328),
- * 5 encoder start (0x936C), 6 audio start (0xE0B8). */
+ * "Record fail". Steps: 5 encoder start (0x936C), 6 audio start (0xE0B8) inside it.
+ * (The packer steps 1-4 were checked on the device: they pass.) */
 #include <stdint.h>
 
 uint8_t enc_step;
 typedef int (*step_t)(uint32_t, uint32_t, uint32_t);
 static __attribute__((noinline)) int enc_try(uint32_t fn, int step, uint32_t a, uint32_t b, uint32_t c)
 {
-    if (step == 1) enc_step = 0;                     /* a new start attempt */
+    if (step == 5) enc_step = 0;                     /* a new start attempt */
     int r = ((step_t)fn)(a, b, c);
-    if (r < 0) enc_step = (uint8_t)step;
+    if (r < 0 && !enc_step) enc_step = (uint8_t)step;   /* the innermost failure (audio inside encoder start) */
     return r;
 }
-int hk_enc1(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x91b5, 1, a, b, c); }
-int hk_enc2(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x91b5, 2, a, b, c); }
-int hk_enc3(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x9329, 3, a, b, c); }
-int hk_enc4(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x9329, 4, a, b, c); }
 int hk_enc5(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0x936d, 5, a, b, c); }
 int hk_enc6(uint32_t a, uint32_t b, uint32_t c) { return enc_try(0xe0b9, 6, a, b, c); }
+
+/* push a code onto the record log (offlog.c shows it) */
+uint8_t cfg_get(int i);
+void cfg_set(int i, uint8_t v);
+#define CFG_RECLOG 23                                  /* mod.h: last 4 record events, newest first */
+void rec_note(uint8_t code)
+{
+    for (int k = CFG_RECLOG + 3; k > CFG_RECLOG; k--) cfg_set(k, cfg_get(k - 1));
+    cfg_set(CFG_RECLOG, code);
+}

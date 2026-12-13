@@ -29,6 +29,8 @@ SIZE = 32                        # render size of Icon() (assetpack sets 48 for 
 WHITE = (243, 245, 249)
 HALO = (11, 14, 19)              # D_BG, dark outline so icons read over the live image
 GREEN = (52, 211, 153)
+ACCENT = (90, 200, 250)         # theme.h C_ACCENT
+PLAY = (74, 222, 128)           # play / pause green, picked to sit with ACCENT
 AMBER = (255, 181, 71)
 RED = (255, 92, 108)
 
@@ -122,7 +124,7 @@ def quantize(col, levels=16):
     """Limit edge blending to `levels` steps between the halo and each palette colour.
     Keeps edges smooth but makes the code stream compress small enough to stay inside the
     stock code footprint (end of stream <= 0x7D000)."""
-    pal = [WHITE, HALO, GREEN, AMBER, RED]
+    pal = [WHITE, HALO, GREEN, AMBER, RED, ACCENT, PLAY]
     out = []
     for p in col.get_flattened_data():
         # each pixel is a blend HALO -> colour; pick the colour whose blend line fits best
@@ -318,17 +320,17 @@ def volume_bar(on):
 
 
 def ok_pill(playing):
+    # "OK ▶" / "OK ❚❚": the play triangle and pause bars use rounded corners / round ends,
+    # in a green picked to sit with the UI accent blue (theme.h C_ACCENT)
     ic = Icon(wide=2)
     ic.rrect((3, 6, 61, 26), 10, WHITE, 2)
-    col, a = ic.render_ops()
-    _text(ic, (20, 16.5), "OK", 12, WHITE)
     if playing:
-        ic.dc.polygon([(ic.s(39), ic.s(10.5)), (ic.s(49), ic.s(16)), (ic.s(39), ic.s(21.5))], fill=GREEN)
-        ic.da.polygon([(ic.s(37.5), ic.s(8.5)), (ic.s(51), ic.s(16)), (ic.s(37.5), ic.s(23.5))], fill=255)
+        ic.poly([(40.5, 11.5), (48.5, 16), (40.5, 20.5)], PLAY, 2.5, fill=PLAY)
     else:
-        for x in (39, 45):
-            ic.dc.rectangle([ic.s(x), ic.s(10.5), ic.s(x + 3.5), ic.s(21.5)], fill=WHITE)
-            ic.da.rectangle([ic.s(x - 1.5), ic.s(9), ic.s(x + 5), ic.s(23)], fill=255)
+        for x in (41, 47):
+            ic.line([(x, 11.5), (x, 20.5)], PLAY, 3.5)
+    ic.render_ops()
+    _text(ic, (20, 16.5), "OK", 12, WHITE)
     return ic.finish()
 
 

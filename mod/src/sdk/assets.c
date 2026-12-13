@@ -73,6 +73,17 @@ const pent_t *asset_t(uint32_t key, uint32_t type, const uint8_t **data)
 
 const pent_t *asset(uint32_t key, const uint8_t **data) { return asset_t(key, 0, data); }
 
+/* free an inflated asset that is rarely needed (the 316 KB boot artwork): the heap is shared
+ * with the recorder, whose audio buffers alone take ~400 KB. Inflated again on the next use. */
+void asset_drop(uint32_t key)
+{
+    if (__atomic_load_n(&pack_state, __ATOMIC_ACQUIRE) <= 0 || !lock()) return;
+    const pent_t *e = (const pent_t *)(pack + 16);
+    for (uint32_t i = 0; i < pack_n; i++, e++)
+        if (e->key == key && cache[i]) { fw_free(cache[i]); cache[i] = 0; }
+    unlock();
+}
+
 /* ICON2: 2 bytes per pixel, white coverage then black coverage, 0..255 */
 void g_icon2(uint16_t *fb, const pent_t *e, const uint8_t *d, int x, int y, uint16_t white, uint16_t black)
 {

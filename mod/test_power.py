@@ -221,6 +221,19 @@ s.call(syms["sdlog_flush"] | 1)
 check(ops == [], "nothing new: no write")
 s.stub(0x2c55c, lambda uc: 5)                             # audio start trace (features/audtrace.c)
 check(s.call(syms["hk_at_adc1"] | 1, 0, 0, 0, 0) == 5, "a traced audio step passes its result on")   # (its line goes through 0x266DC, stubbed in the emulator)
+# mic ADC settle (0x2C55C): a 200 ms sleep, not the 0x30E64 busy-wait (5.6 s on the device)
+from unicorn.arm_const import UC_ARM_REG_R0 as R0, UC_ARM_REG_R2 as R2
+lv = Live(path); s, syms = lv.s, lv.syms
+slept, busy = [], []
+s.stub(0x48290, lambda uc: (slept.append(uc.reg_read(R0)), 0)[1])
+s.stub(0x30e64, lambda uc: (busy.append(1), 0)[1])
+for arg in (0, 1):
+    s.call(0x2c55d, arg)
+check(slept == [200, 200] and not busy, f"the real 0x2C55C (both paths) sleeps 200 ms, no busy-wait ({slept}, {len(busy)})")
+waits = []
+s.stub(0x4752c, lambda uc: (waits.append(uc.reg_read(R2)), 1)[1])
+s.call(syms["hk_aud_ackwait"] | 1, 0, 0, 5000, 0)
+check(waits == [15000], f"the wait for the audio start's reply: 15 s ({waits})")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

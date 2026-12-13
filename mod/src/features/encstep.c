@@ -59,3 +59,21 @@ uint32_t hk_menu_exit(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
     asset_drop(1 /* T_ICON2 */);
     return r;
 }
+
+/* Microphone ADC set-up (0x2C55C, inside the audio task's start) settles with a busy-wait,
+ * 0x30E64(200): 200 waits for a hardware counter to advance ~1 ms each. The audio task has a
+ * low priority and the encoder, packer and display tasks are busy right then, so on the device
+ * it took 5.6 s (RECLOG.TXT trace, 2026-12-13) and the recorder's 5 s wait for the audio start
+ * ran out ("OSMbox ack Fail", log 76 17), leaving the audio buffers allocated. Its two tail calls
+ * (0x2C58A, 0x2C5A0) now sleep 200 ms instead, giving the CPU to the others meanwhile. */
+uint32_t hk_adc_settle(uint32_t ms)
+{
+    return ((uint32_t (*)(uint32_t))0x48291)(ms);    /* RTOS sleep, ms */
+}
+
+/* the recorder's wait for the audio start's reply (0xE0EA: 0x4752C, 5000 ms): 15 s */
+uint32_t hk_aud_ackwait(uint32_t box, uint32_t msg, uint32_t timeout, uint32_t d)
+{
+    (void)timeout;
+    return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x4752d)(box, msg, 15000, d);
+}

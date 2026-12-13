@@ -82,6 +82,9 @@ SYSTEM = [
     (0xe114, 0x266dc, "hk_reclog"),
     (0xe11c, 0x266dc, "hk_reclog"),
     (0xe33e, 0x9914, "hk_aud_alloc"),
+    (0x2c58a, 0x30e64, "hk_adc_settle"),   # mic ADC settle: sleep, not a 5.6 s busy-wait (features/encstep.c)
+    (0x2c5a0, 0x30e64, "hk_adc_settle"),
+    (0xe0ea, 0x4752c, "hk_aud_ackwait"),   # wait 15 s, not 5, for the audio start's reply
     (0xe3ba, 0xe23c, "hk_at_buf1"),    # trace of the audio start, to RECLOG.TXT (features/audtrace.c)
     (0xe3d6, 0xe23c, "hk_at_buf2"),
     (0xe3fc, 0x99bc, "hk_at_set1"),

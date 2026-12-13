@@ -17,7 +17,7 @@ SECTIONS {
     .text5 : { */uvc.c.o(.text .text.* .rodata .rodata.*) */idle.c.o(.text .text.* .rodata .rodata.*) */dashcam.c.o(.text .text.* .rodata .rodata.*) } > CAVE5
     .text7 : { */sdlog.c.o(.text .text.* .rodata .rodata.*) */audtrace.c.o(.text .text.* .rodata .rodata.*) } > CAVE7
     .text6 : { */memstat.c.o(.text .text.* .rodata .rodata.*) */usbfix.c.o(.text .text.* .rodata .rodata.*) */defaults.c.o(.text .text.* .rodata .rodata.*) */pcview.c.o(.text .text.* .rodata .rodata.*) } > CAVE6
-    .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) */encstep.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
+    .text4 : { */motion.c.o(.text .text.* .rodata .rodata.*) } > CAVE4
     .text : { KEEP(*(.text.hook*)) *(.text*) *(.rodata*) } > CAVE
     .data : { *(.data*) } > CAVE
     .bss  : { *(.bss*) *(COMMON) } > CAVE

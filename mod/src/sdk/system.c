@@ -277,6 +277,16 @@ void hk_keyscan(void)
     probe_scan();
 #endif
     uint32_t v = HELD_ADC, now = fw_ticks();
+    {   /* while recording, the raw key ADC (KTAB+0 >> 4) and the decoded value, when they change:
+         * front keys are missed during recordings, the remote (IR, its own pin) is not; the mic
+         * uses the same ADC then. RECLOG.TXT */
+        static uint32_t last_raw = 0xffff, last_v = 0xffff;
+        uint32_t raw = *(volatile uint16_t *)KTAB >> 4;
+        if (*(volatile uint8_t *)0x16a3a8 && (raw + 40 < last_raw || raw > last_raw + 40 || v != last_v)) {
+            ((int (*)(const char *, uint32_t, uint32_t, uint32_t))0x266dd)("adc %d held %d\r\n", raw, v, 0);
+            last_raw = raw; last_v = v;
+        }
+    }
 #ifdef MENU_TIMING
     tm_scans++;
     if (now - tm_t >= 1000) { tm_scan_hz = tm_scans; tm_rep_hz = tm_reps; tm_scans = tm_reps = 0; tm_t = now; }

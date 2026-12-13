@@ -97,5 +97,29 @@ lv.s.stub(0x47cf8, lambda uc: (prio.append((uc.reg_read(PR0), uc.reg_read(PR1)))
 for _ in range(3): lv.s.call(lv.syms["hk_keyscan"] | 1)
 check(prio == [(0, 7)], f"vTaskPrioritySet(itself, 7), once ({prio})")
 
+# OK while recording: the display task runs the stock key scan too (the key task ran every
+# 0.6-1.7 s then; the scan needs 2 readings in a row). ADC: idle 0, OK 2360 (device log)
+TICK = 0x18aa14 + 0x30
+def tap(recording, who, ms=150, step=50):
+    lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+    lv.state(0x100); u.mem_write(0x16a3a8, bytes([recording]))
+    t = struct.unpack("<I", bytes(u.mem_read(TICK, 4)))[0] + 10000
+    n = len(lv.sent)
+    seq = [0] * 6 + [2360] * (ms // step) + [0] * 12
+    for i, adc in enumerate(seq):
+        t += step
+        u.mem_write(TICK, struct.pack("<I", t)); u.mem_write(KTAB, struct.pack("<H", adc << 4))
+        f = who if who != "both" else ("rec_keyscan", "hk_keyscan")[i % 2]
+        s.call(syms[f] | 1)
+    return [hex(m) for m in lv.sent[n:]]
+m = tap(1, "rec_keyscan")
+check(m == ["0x7029", "0x7001"], f"recording: a 150 ms OK tap seen by the display task alone stops it ({m})")
+m = tap(1, "rec_keyscan", ms=100)
+check(m == ["0x7029", "0x7001"], f"...also a quick 100 ms tap ({m})")
+m = tap(1, "both", step=25)
+check(m == ["0x7029", "0x7001"], f"both tasks scanning: one tap, one toggle ({m})")
+m = tap(0, "rec_keyscan")
+check(m == [], f"not recording: the display task does not scan (the key task does, as before) ({m})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

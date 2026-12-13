@@ -66,6 +66,7 @@ static void perf_frame(void)
     perf_t = now; perf_n = 0; osd_ms = 0; scan_gap = 0;
 }
 
+void rec_keyscan(void);
 int hk_present(void *queue, uint16_t *frame)
 {
     if (!inited) {
@@ -75,6 +76,7 @@ int hk_present(void *queue, uint16_t *frame)
     }
     frames++;
     perf_frame();
+    rec_keyscan();
 #ifdef USB_PROBE
     probe_frame(frame);
 #endif
@@ -253,6 +255,21 @@ void sys_menu_moved(void)
     rep_pending = 0;
 }
 
+/* While recording the key task runs only every 0.6-1.7 s (device perf log), and the stock scan
+ * (0xF7E9) needs OK seen on at least 2 scans in a row ([0x1936E4] > 1 at 0xF856) before its
+ * release counts: a tap was almost never caught. The display task presents a frame every ~50 ms
+ * then, so it also runs the stock scan (the scan itself skips if < 20 ms since the last one).
+ * scan_busy: never both at once. The key task (priority 7) can preempt the display task (5) but
+ * not the reverse, so it simply skips while the display task is inside the scan. */
+static volatile uint8_t scan_busy;
+void rec_keyscan(void)
+{
+    if (!*(volatile uint8_t *)0x16a3a8 || APP_STATE != 0x100 || scan_busy) return;
+    scan_busy = 1;
+    fw_keyscan();
+    scan_busy = 0;
+}
+
 void zoom_watchdog(void);
 void sdlog_tick(void);
 void hk_keyscan(void)
@@ -270,7 +287,7 @@ void hk_keyscan(void)
     uint32_t t0 = fw_ticks();
     if (scan_last && t0 - scan_last > scan_gap) scan_gap = t0 - scan_last;
     scan_last = t0;
-    fw_keyscan();
+    if (!scan_busy) { scan_busy = 1; fw_keyscan(); scan_busy = 0; }
     zoom_watchdog();
     sdlog_tick();                                /* features/sdlog.c: the log to the SD card */
 #ifdef USB_PROBE

@@ -99,3 +99,14 @@ uint32_t hk_noaudio(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
     **(volatile uint32_t **)0x15c530 = 0;
     return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x9449)(a, b, c, d);
 }
+
+/* Video file tags. At close the stock writer (0xDCF0, call at 0xDDFE) tags every MOV with
+ * (c)ART, (c)cpy and (c)pub = "Generalplus" and (c)day = "2018-06-27" (Windows: contributing
+ * artist "Generalplus"). Only the artist is written, "Digital Microscope"; no fake date. The tag
+ * adder 0x44F88(ctx, key, value) keeps the pointers until the file is written: constants. */
+uint32_t hk_meta(uint32_t ctx)
+{
+    if (!ctx) return (uint32_t)-1;
+    ((void (*)(uint32_t, const char *, const char *))0x44f89)(ctx, "\xa9" "ART", "Digital Microscope");
+    return 0;
+}

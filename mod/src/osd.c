@@ -131,21 +131,20 @@ static void pill_text(uint16_t *fb, const char *s, int x, int y, int dot)
 }
 
 /* A stop takes 0.4-2.8 s on the device (the app task handles the message late while recording,
- * then the encoder, audio and file close). From the accepted press until the recording flag
- * drops, the timer pill reads "Saving..." instead, so the press is seen to be taken. */
-static volatile uint32_t stop_at;          /* the tick of the accepted press */
-static volatile uint8_t stop_on;           /* a stop is pending */
+ * then the encoder, audio and file close). From the accepted press until the timer stops being
+ * drawn red, the pill reads "Saving...", then "Saved!" for 2 s. Whether a press stops a recording
+ * goes by what the screen shows (the timer drawn red in the last second): the flag 0x16A3A8 stays
+ * set for a while after a stop, and the next OK (a start) showed "Saving..." (device). */
+static volatile uint32_t stop_at, red_at, saved_at;
+static volatile uint8_t stop_on, red_last, saved_on;
 void rec_stop_mark(void)
 {
-    if (*(volatile uint8_t *)0x16a3a8 && *(volatile uint16_t *)0x1941c0 == 0x100)
-        stop_at = sys_ticks(), stop_on = 1;
+    uint32_t now = sys_ticks();
+    if (red_last && now - red_at < 1000 && *(volatile uint16_t *)0x1941c0 == 0x100)
+        stop_at = now, stop_on = 1;
 }
-int rec_stopping(void)
-{
-    if (!stop_on) return 0;
-    if (!*(volatile uint8_t *)0x16a3a8 || sys_ticks() - stop_at > 10000) { stop_on = 0; return 0; }
-    return 1;
-}
+__attribute__((used)) int rec_stopping(void) { return stop_on; }
+__attribute__((used)) int rec_saved(void) { return saved_on && sys_ticks() - saved_at < 2000; }
 
 void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
 {
@@ -155,12 +154,21 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     /* video mode, not recording: stock shows the loop-recording segment length there (00:10:00,
      * the fallback with loop recording off), which means nothing on a microscope: nothing shown.
      * Playback keeps its position timer. */
-    if (!red && *(volatile uint16_t *)0x1941c0 == 0x100) return;
-    if (red && rec_stopping()) {
-        int w = g_text_tab(fb, "Saving...", 0, 0, 0, 0) + font_ascent() * 2;
-        (void)y;
-        pill_text(fb, "Saving...", (FB_W - w) / 2, EDGE, 0);
-        return;
+    if (*(volatile uint16_t *)0x1941c0 == 0x100) {
+        uint32_t now = sys_ticks();
+        red_last = (uint8_t)(red != 0); red_at = now;
+        if (stop_on && (!red || now - stop_at > 10000)) {
+            stop_on = 0;
+            if (!red) saved_on = 1, saved_at = now;
+        }
+        if (red) saved_on = 0;                    /* a new recording: no "Saved!" */
+        const char *msg = red && stop_on ? "Saving..." : !red && rec_saved() ? "Saved!" : 0;
+        if (msg) {
+            int w = g_text_tab(fb, msg, 0, 0, 0, 0) + font_ascent() * 2;
+            pill_text(fb, msg, (FB_W - w) / 2, EDGE, 0);
+            return;
+        }
+        if (!red) return;
     }
     char s[12], *p = s;
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);

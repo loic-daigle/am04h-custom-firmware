@@ -121,24 +121,32 @@ check(m == ["0x7029", "0x7001"], f"both tasks scanning: one tap, one toggle ({m}
 m = tap(0, "rec_keyscan")
 check(m == [], f"not recording: the display task does not scan (the key task does, as before) ({m})")
 
-# "Saving..." from an accepted stop until the recording flag drops (osd.c rec_stopping)
+# "Saving..." from an accepted stop until the timer stops being red, then "Saved!" for 2 s
+# (osd.c). What the pill shows, drawn through hk_timer like the OSD does.
+from live import W, H
+def pill(lv, red):
+    u, s = lv.u, lv.s
+    T = s.alloc(8, bytes([5, 12, 0, 0, 0, 0, 0, 0]))
+    u.mem_write(lv.fr, lv.img); s.call(lv.syms["hk_timer"], lv.fr, T, 0, 0, red)
+    if lv.u.mem_read(lv.syms["stop_on"], 1)[0] and red: return "Saving"
+    if s.call(lv.syms["rec_saved"] | 1) and not red: return "Saved"
+    return "timer" if red else "none"
+def wait(lv, ms):
+    t = struct.unpack("<I", bytes(lv.u.mem_read(TICK, 4)))[0]; lv.u.mem_write(TICK, struct.pack("<I", t + ms))
+lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+lv.state(0x100); u.mem_write(0x16a3a8, b"\x01")
+seq = [pill(lv, 1)]
+lv.key(3, 3); seq.append(pill(lv, 1)); wait(lv, 800); seq.append(pill(lv, 1))
+wait(lv, 50); seq.append(pill(lv, 0)); wait(lv, 2100); seq.append(pill(lv, 0))
+wait(lv, 1500); lv.key(3, 3)                        # OK again: a start (0x16A3A8 still set)
+seq.append(pill(lv, 0)); wait(lv, 300); seq.append(pill(lv, 1))
+check(seq == ["timer", "Saving", "Saving", "Saved", "none", "none", "timer"],
+      f"OK stop: Saving... -> Saved! (2 s) -> nothing; the next OK (a start) shows the timer, not Saving ({seq})")
 lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
 lv.state(0x100)
-lv.key(3, 3)
-check(s.call(syms["rec_stopping"] | 1) == 0, "OK that starts a recording: no Saving...")
-lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
-lv.state(0x100); u.mem_write(0x16a3a8, b"\x01")
-lv.key(3, 3)
-a = s.call(syms["rec_stopping"] | 1)
-u.mem_write(0x16a3a8, b"\x00"); b = s.call(syms["rec_stopping"] | 1)
-check(a == 1 and b == 0, f"OK that stops one: Saving... until the recording flag drops ({a}, {b})")
-lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
-lv.state(0x100); u.mem_write(0x16a3a8, b"\x01")
-s.call(syms["hk_remote_rec"] | 1, 1)
-a = s.call(syms["rec_stopping"] | 1)
-t = struct.unpack("<I", bytes(u.mem_read(TICK, 4)))[0]; u.mem_write(TICK, struct.pack("<I", t + 10500))
-b = s.call(syms["rec_stopping"] | 1)
-check(a == 1 and b == 0, f"remote stop: Saving... too, never more than 10 s ({a}, {b})")
+pill(lv, 1); s.call(syms["hk_remote_rec"] | 1, 1)
+a1 = pill(lv, 1); wait(lv, 10500); a2 = pill(lv, 1)
+check(a1 == "Saving" and a2 == "timer", f"remote stop: Saving... too, never more than 10 s ({a1}, {a2})")
 
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

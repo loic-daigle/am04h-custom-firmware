@@ -164,6 +164,18 @@ if "hk_noaudio" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
     u.mem_write(st + 4, struct.pack("<I", 0x100))
     check(s.call(0x936d) == 0 and not started, "the real encoder start succeeds without starting audio")
 
+# Video file tags (features/encstep.c hk_meta): only artist "Digital Microscope", no Generalplus
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+tags = []
+from unicorn.arm_const import UC_ARM_REG_R1 as TR1, UC_ARM_REG_R2 as TR2
+def cstr(a): return bytes(u.mem_read(a, 40)).split(b"\0")[0]
+s.stub(0x44f88, lambda uc: (tags.append((cstr(uc.reg_read(TR1)), cstr(uc.reg_read(TR2)))), 0)[1])
+check(s.call(syms["hk_meta"] | 1, 0x1f00000) == 0 and tags == [(b"\xa9ART", b"Digital Microscope")], f"video tags: artist Digital Microscope only ({tags})")
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+H = struct.unpack("<I", bytes(u.mem_read(0x15c538, 4)))[0]; s.call(0x91b5, H, 0, 0, 0)
+ctx = struct.unpack("<I", bytes(u.mem_read(H + 4, 4)))[0]
+check(s.call(syms["hk_meta"] | 1, ctx) == 0, "...through the real tag adder 0x44F88 on a real packer context")
+
 # Free memory on the Version page (features/memstat.c): the allocator's block list, walked
 lv = Live(path); s, syms = lv.s, lv.syms
 rd = lambda a: struct.unpack("<I", bytes(lv.u.mem_read(a, 4)))[0]

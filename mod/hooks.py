@@ -73,6 +73,7 @@ SYSTEM = [
     (0x1e7f4, 0x266dc, "hk_reclog"),
     (0x1e802, 0x266dc, "hk_reclog"),
     (0x1eab2, 0x266dc, "hk_reclog"),
+    (0xddfe, 0xdcf0, "hk_meta"),        # video file tags: no "Generalplus" (features/encstep.c)
     # No audio: OFF. The packer task (0xD354) needs audio frames: without them it writes 6-16 video
     # frames and stalls (device tests 2026-12-13). hk_pack_setup / hk_noaudio kept in encstep.c.
     (0x9ce4, 0x936c, "hk_enc5"),     # which step of video_encode_start failed (features/encstep.c)

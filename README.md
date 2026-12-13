@@ -59,16 +59,15 @@ emulator (`mod/screenshots.py`). The camera picture is a test pattern.*
 screen pixel is a real sensor pixel, so it is sharper and not just bigger. The scale bar follows
 the zoom. Photos and videos keep the full frame.
 
-**Recording that works:**
-* Videos no longer stop by themselves after a few seconds, fail after a visit to the menus, or
-  shut the microscope down.
-* The OK button stops a recording at the first press (stock missed most presses while
-  recording; the remote always worked).
+**Recording:**
 * Stopping shows "Saving…" until the file is closed, then "Saved!".
-* A second press within 3 s of a start / stop is ignored, so a stop never turns into a new
-  recording.
-* The timer only shows while recording, and video files are tagged "Digital Microscope" (stock:
-  "Generalplus").
+* While recording, the OK button is also checked from the display task (the key task runs late
+  then), so a normal tap stops the recording.
+* A second OK or remote press within 3 s of a start / stop is ignored, so a stop never turns
+  into a new recording.
+* The timer only shows while recording (stock showed the dashcam's 10-minute loop length).
+* Video files carry their real recording date and are tagged "Digital Microscope" as artist.
+  Stock wrote 2002-10-29 as the date and "Generalplus" as artist, copyright and publisher.
 
 **Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
 of the stock 50 (Tools > PC camera quality: High, Stock or Max). It shows up as "USB Microscope"
@@ -98,15 +97,14 @@ happen:
   HDMI, with a frozen picture or during calibration.
 * Unplugging the cable in PC camera or SD card mode no longer powers it off a second later.
 * PC camera, then unplug and replug: no more instant reset with a dark screen.
-* Fixed a lock-up where the buttons stopped working after leaving the menu.
 * Hold UP or DOWN in a menu to scroll; it speeds up the longer you hold.
 * IR remote: its keys work like the front buttons (zoom too), keep the screen awake, and Play
   works as OK in menus.
 * The live-view date/time follows the date stamp setting, and every corner item sits at the same margin.
 
 **Setup > Version** shows our version, the stock one, the last recording events and free memory.
-The card also gets `LOG.TXT`, a log of what happened around each recording. Attach it when
-reporting a problem; it is safe to delete.
+The card also gets `LOG.TXT`: the firmware's own log, written after recordings and at power
+off. Attach it when reporting a problem; it is safe to delete.
 
 ## Known issues
 
@@ -114,8 +112,8 @@ reporting a problem; it is safe to delete.
   an SD card / PC camera session can freeze the microscope. Power-cycle it.
 * [#2](https://github.com/loic-daigle/am04h-custom-firmware/issues/2) HDMI unplug going back to
   the screen is not checked on a TV yet.
-* Stopping a recording takes 0.5–2 s while the camera's task catches up; "Saving…" shows
-  meanwhile.
+* Stopping a recording takes up to about 3 s (measured 0.4–2.8 s) while the busy camera task
+  catches up; "Saving…" shows meanwhile.
 * Videos keep a silent audio track: there is no microphone, but the stock video writer stops
   after a few frames without audio.
 * [All open issues](https://github.com/loic-daigle/am04h-custom-firmware/issues)
@@ -157,9 +155,10 @@ reporting a problem; it is safe to delete.
 **SD card (normal way):**
 1. Download `gp_cardvr_upgrade.bin` from the
    [latest release](https://github.com/loic-daigle/am04h-custom-firmware/releases/latest).
-2. Copy it to the root of a FAT32 SD card. Keep the name exactly `gp_cardvr_upgrade.bin`.
-3. Insert the card and power on. The update takes about a minute, then the microscope turns off.
-4. Delete the file from the card, or it will update again on the next power-on.
+2. Copy it to the root of the microscope's SD card. Keep the name exactly `gp_cardvr_upgrade.bin`.
+3. Insert the card and power on. The update screen shows a progress bar; do not power off until
+   it is done.
+4. Remove the file from the card afterwards.
 
 Your settings are kept. Setup > Version shows the installed version.
 

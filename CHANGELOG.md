@@ -30,8 +30,9 @@ Compared with the stock Annlov AM04H firmware.
 - **Sharper PC camera:** JPEG quality 85 instead of 50 (Tools > PC camera quality).
 - **Recording feedback:** stopping a video shows "Saving…" until the file is closed, then
   "Saved!" for 2 s.
-- **SD card log:** `LOG.TXT` on the card records what the firmware did around each recording
-  (start, stop, failures, key presses), to help report problems. Safe to delete.
+- **SD card log:** `LOG.TXT` on the card: the firmware's own log (recordings, key presses,
+  failures), written after recordings and at power off, to help report problems. Safe to
+  delete.
 - **Setup > Version** shows the last recording events and free memory, to help report problems.
 
 ### Changed
@@ -57,23 +58,21 @@ Compared with the stock Annlov AM04H firmware.
 - Reverse camera polling.
 
 ### Fixed
-- **Recording:** videos no longer stop by themselves after 1–3 s, fail to start after a visit
-  to the menus, or shut the microscope down. The menu's cached icons fragmented the memory the
-  recorder needs, and the microphone set-up blocked the audio start for 5.6 s.
-- **The OK button stops a recording** at the first press. While recording, the key task ran only
-  every 0.6–1.7 s and most presses were never seen (the remote always worked).
+- While recording, the OK button is also checked from the display task (the key task runs only
+  every 0.6–1.7 s then), so a normal tap stops the recording.
 - A second OK or remote press within 3 s of a start / stop is ignored, so a stop can't turn
   into a new recording.
+- The microphone set-up's 200 ms busy-wait (which took up to 5.6 s while recording) sleeps
+  instead.
 - Unplugging the cable in PC camera or SD card mode no longer powers the microscope off ~1 s
   later.
 - PC camera, then unplug and replug: no more instant reset with a dark screen.
-- Buttons no longer stop working after leaving the menu.
 - The screen saver and auto power off no longer trigger while recording or playing a video,
   on HDMI, with a frozen picture or during calibration.
 
 ### Known issues
-- Stopping a recording takes 0.5–2 s (the camera's task is busy while recording). "Saving…"
-  shows meanwhile.
+- Stopping a recording takes up to about 3 s (measured 0.4–2.8 s; the camera's task is busy
+  while recording). "Saving…" shows meanwhile.
 - Videos keep a silent audio track. The microscope has no microphone, but the stock video
   writer stops after a few frames without audio, so it stays (about 64 KB/s).
 - [#1](https://github.com/loic-daigle/am04h-custom-firmware/issues/1) Replugging the cable

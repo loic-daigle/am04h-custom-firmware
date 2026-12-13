@@ -22,6 +22,7 @@ enum {
     CFG_LASTOFF = 20,   /* why the device last powered off (features/offlog.c), +0x80: right after USB */
     /* 21, 22: the power-off call site (retired) */
     CFG_RECLOG = 23,    /* why the last recordings stopped, newest first, 4 bytes (23..26) */
+    CFG_PCVIEW = 27,    /* PC camera mode: 0 live picture on the screen too, 1 off (stock) */
 };
 
 /* ADC key index -> button (measured on the device with the key HUD) */
@@ -48,6 +49,7 @@ void scale_calibrate(int ref);
 int  zoom_x1000(void);
 char *uvc_info(char *p);          /* last PC camera session, for Setup > Version */
 char *rec_info(char *p);
-char *mem_info(char *p);          /* why the last recordings stopped, for Setup > Version */
+char *mem_info(char *p);
+void pcview_stop(void);          /* why the last recordings stopped, for Setup > Version */
 void usb_default_events(void);    /* features/usbfix.c: the USB session is over */
 

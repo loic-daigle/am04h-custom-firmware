@@ -27,6 +27,8 @@ Compared with the stock Annlov AM04H firmware.
 - **Motion keeps it awake:** something moving under the lens counts as using the microscope,
   for the screen saver and auto power off. Lighting changes and sensor grain are ignored.
 - **Sharper PC camera:** JPEG quality 85 instead of 50 (Tools > PC camera quality).
+- **Screen and PC at the same time:** the live picture stays on the screen while the PC camera
+  streams (Tools > PC camera screen). Stock showed a blank USB screen.
 - **Setup > Version** shows the last recording events and free memory, to help report problems.
 
 ### Changed

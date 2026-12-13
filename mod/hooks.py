@@ -62,6 +62,7 @@ SYSTEM = [
     (0x1f6d0, 0x13518, "hk_usb_end"),
     (0x41eb6, 0x3e940, "hk_uvc_set_events"),  # USB again without restarting (features/usbfix.c)
     (0x133f8, 0x6c90, "hk_usb_frame"),
+    (0x134c4, 0x17c38, "hk_pc_mode"),   # PC camera: live picture on the screen too (features/pcview.c)
     (0x223dc, 0x57d70, "hk_usb_start"),
     (0x1e46e, 0x266dc, "hk_reclog"),  # why a recording stopped (features/offlog.c)
     (0x1e532, 0x266dc, "hk_reclog"),
@@ -79,9 +80,6 @@ SYSTEM = [
     (0xe104, 0x266dc, "hk_reclog"),  # audio start (0xE0B8): queue post / mailbox ack / return failures
     (0xe114, 0x266dc, "hk_reclog"),
     (0xe11c, 0x266dc, "hk_reclog"),
-    (0xe33e, 0x9914, "hk_aud_alloc"),  # audio task start: buffers (features/audstep.c)
-    (0xe3fc, 0x99bc, "hk_aud_buf1"),
-    (0xe40c, 0x99ec, "hk_aud_buf2"),
     (0x1eb1a, 0x266dc, "hk_reclog"),
     (0x1eb80, 0x266dc, "hk_reclog"),
     (0x1eb8a, 0x266dc, "hk_reclog"),
@@ -177,7 +175,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/audstep.c", "features/memstat.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/memstat.c", "features/pcview.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

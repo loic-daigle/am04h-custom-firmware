@@ -61,14 +61,15 @@ the zoom. Photos and videos keep the full frame.
 
 **Sharper PC camera:** the USB webcam stream (1280×720 MJPEG) is encoded at JPEG quality 85 instead
 of the stock 50 (Tools > PC camera quality: High, Stock or Max). It shows up as "USB Microscope"
-instead of "GENERAL - UVC".
+instead of "GENERAL - UVC". **The live picture stays on the microscope's screen** while the PC
+camera streams (Tools > PC camera screen: Live or Off); stock showed a blank USB screen.
 
 **Tools tab:**
 * **Crosshair** (small, large, full) **and grid** (thirds or fine), also shown on HDMI.
 * **Freeze:** hold DOWN to freeze the live picture.
 * **Scale bar and measuring calipers**, calibrated once with a ruler.
-* **Motion keeps awake**, **PC camera quality**, **zoom on/off**, **status icons** (hi-res,
-  stock or hidden) and **values in menus**.
+* **Motion keeps awake**, **PC camera quality**, **PC camera screen**, **zoom on/off**, **status
+  icons** (hi-res, stock or hidden) and **values in menus**.
 
 **Dashcam leftovers removed.** The firmware comes from a car dashcam kit. These no longer
 happen:
@@ -203,7 +204,7 @@ emulator:
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
 | `mod/test_power.py` | Why it last powered off (every power-off path, kept in the settings); no power-off after unplugging in PC camera mode, through the real routine; record log; recording without audio, through the real encoder start / stop |
 | `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
-| `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0 |
+| `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0; the live picture stays on the screen in PC camera mode (start and stop messages) |
 | `mod/audit.py` | 109 screens checked against the layout rules |
 | `mod/screenshots.py` | the pictures in this README |
 

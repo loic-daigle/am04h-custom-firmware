@@ -125,9 +125,6 @@ s.call(syms["hk_reclog"] | 1, 0x82e80, 0, 0, 0)           # "[%s] OSMbox ack Fai
 s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
 check(rec().startswith("Record log: 75 17 76"), f"a new attempt starts clean; mailbox ack failure (17), then 75 ({rec()!r})")
-s.stub(0x9914, lambda uc: 0xffffffff)                     # audio task: buffer allocation fails
-s.call(syms["hk_aud_alloc"] | 1, 0x60000, 0, 0)
-check(rec().startswith("Record log: 20 75"), f"audio buffer allocation failure is 20 ({rec()!r})")
 
 if "--stock" in sys.argv:
     off = unplug()

@@ -81,7 +81,7 @@ stock path available: with a black TV, unplugging HDMI brings the panel back to 
   * a lower frame rate (15-20 fps), since a good 1080p MJPEG frame is about 300-400 KB and the
     endpoint carries about 8 MB/s; a frame buffer above 600 KB.
 
-## Live picture on the screen during PC camera (investigation, not built yet)
+## Live picture on the screen during PC camera (built: features/pcview.c, Tools > PC camera screen)
 
 What happens today (`0x133DC`, ap_state_handling_connect_to_pc):
 1. Plugging the cable leaves the video-preview state, which stops the screen preview: message
@@ -107,8 +107,11 @@ Plan:
 * Before leaving PC camera (the `0x7018` handlers, already hooked as `hk_usb_end`): post
   `0x65000000, 6` first, so the video-preview state entry finds a stopped preview (re-running the
   set-up on a running job froze the device: features/zoom.c).
-* Zoom off in PC camera mode (sensor input is 1280×720 there, the zoom levels assume 1920×1080).
-* A Tools setting to keep today's behaviour.
+* Zoom stays at 1× in PC camera mode (`wanted()` in features/zoom.c only zooms in the video and
+  photo states; the sensor input is 1280×720 there).
+* Tools > PC camera screen: Live (default) or Off (stock). Settings slot 27.
+* Tested in `mod/test_usb.py` (start in the live view's mode, one stop at the end, nothing when
+  Off). Needs the device checks below.
 
 Cost: about 60 B of code; no new memory (the display pool exists already); scaler and memory
 bandwidth as in recording, which is heavier. To check on the device: PC frame rate with and

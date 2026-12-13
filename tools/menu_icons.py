@@ -364,6 +364,13 @@ def g_zoom(g):         # Lucide "zoom-in": magnifier with a plus
     g.line([(10, 14), (18, 14)])
 
 
+def g_pcview(g):       # Lucide "monitor": the screen stays live in PC camera mode
+    g.rrect((4, 5, 28, 21), 2.5)
+    g.line([(C, 21), (C, 26)])
+    g.line([(10.5, 27), (21.5, 27)])
+    g.circle((C, 13), 3.5, 2)
+
+
 def g_tools(g):        # Lucide "sliders-horizontal"
     for y, k in ((9, 20), (16, 11), (23, 17)):
         g.line([(5, y), (27, y)])
@@ -372,7 +379,7 @@ def g_tools(g):        # Lucide "sliders-horizontal"
 
 MENU_GLYPHS = {
     "crosshair": g_crosshair, "grid": g_grid, "status": g_status, "values": g_values, "freeze": g_freeze,
-    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "zoom": g_zoom, "uvc": g_usb_camera, "tools": g_tools,
+    "scale": g_scale, "calibrate": g_calibrate, "wb": g_wb, "lineassist": g_lineassist, "motion": g_motion, "zoom": g_zoom, "uvc": g_usb_camera, "pcview": g_pcview, "tools": g_tools,
     "resolution": g_resolution, "exposure": g_exposure, "date_tag": g_date_tag, "date_time": g_date_time,
     "auto_off": g_auto_off, "screen_protect": g_screen_protect, "language": g_language,
     "light_freq": g_light_freq, "line_assist": g_line_assist, "format": g_format, "default": g_default,

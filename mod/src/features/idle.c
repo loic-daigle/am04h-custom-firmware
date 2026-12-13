@@ -92,6 +92,7 @@ uint32_t hk_pwrkey_up(volatile uint16_t *held)
 uint32_t hk_usb_end(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     PROBE(9);
+    pcview_stop();                               /* features/pcview.c: before the next mode starts its preview */
     USB_SESSION = 0;
     usb_default_events();                        /* features/usbfix.c */
     return fw_usb_end(a0, a1, a2, a3);

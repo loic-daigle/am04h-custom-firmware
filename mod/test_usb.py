@@ -123,5 +123,28 @@ check(steps == ["phy reset", "phy on", "start"], f"replug after a session: the f
 steps.clear(); s.call(syms["hk_usb_start"] | 1)
 check(steps == ["start"], f"...only once per session ({steps})")
 
+# Tools > PC camera screen (features/pcview.c): the live picture stays on the screen
+def pc_run(setting, mode=0):
+    lv = Live(path); s, syms = lv.s, lv.syms
+    posts = s.posted                                       # the emulator's own record of 0x8C88 posts
+    del posts[:]
+    s.stub(0x17c38, lambda uc: 0)
+    s.stub(0x13518, lambda uc: 0)
+    s.call(syms["cfg_set"] | 1, 27, setting)
+    lv.u.mem_write(0x16a5b1, bytes([mode]))
+    s.call(syms["hk_pc_mode"] | 1, 0, 0x107)
+    started = [p for p in posts if p[0] == 0x65000000]
+    n = len(posts)
+    s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
+    s.call(syms["hk_usb_end"] | 1, 0, 0, 0, 0)
+    return started, [p for p in posts[n:] if p[0] == 0x65000000]
+st, end = pc_run(0)
+check(st == [(0x65000000, 0)], f"Live: PC camera mode starts the screen preview, in the live view's mode ({st})")
+check(end == [(0x65000000, 6)], f"Live: stopped once when PC camera ends, before the next mode starts its own ({end})")
+st, end = pc_run(0, mode=2)
+check(st == [(0x65000000, 2)], f"the preview mode byte is followed ({st})")
+st, end = pc_run(1)
+check(st == [] and end == [], f"Off: stock behaviour, nothing posted ({st}, {end})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

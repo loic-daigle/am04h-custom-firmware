@@ -80,3 +80,36 @@ stock path available: with a black TV, unplugging HDMI brings the panel back to 
     description at `*0x15C52C`, offsets +0x1A / +0x1C);
   * a lower frame rate (15-20 fps), since a good 1080p MJPEG frame is about 300-400 KB and the
     endpoint carries about 8 MB/s; a frame buffer above 600 KB.
+
+## Live picture on the screen during PC camera (investigation, not built yet)
+
+What happens today (`0x133DC`, ap_state_handling_connect_to_pc):
+1. Plugging the cable leaves the video-preview state, which stops the screen preview: message
+   `0x65000000` with argument **6** to the display task (`0x184AC`, "Exit video_preview state").
+2. `0x133DC` takes a display frame (`0x6C90` on pool `0x169DEC`), clears it, runs the USB menu
+   (`0x1BD9C`).
+3. PC camera: `0x17C38(0, 0x107)` calls `video_encode_preview_start` (`0x9B20`) with sensor and
+   target **1280×720** and the display fields at **1024×600**, the same call as video / photo mode;
+   then `0x8003` starts UVC in the USB task.
+4. Nothing posts `0x65000000` with a preview mode again, so the screen keeps the USB screen.
+
+Display task (`0x8D4E` loop): `0x65000000` + argument = preview mode, jump table at `0x8F10`
+(modes 0-8). Mode 0 (`0x8FC2`): `0x8804(0)`, then one full-screen job `0x88C0(…, 1024, 600)` on
+scaler channel 0. Mode 6 (`0x8F4C`): `0x8804(2)`, stop. Normal live view posts the mode byte at
+`0x16A5B1` (0 here).
+
+So the screen preview is switched off by the state change, not by a hardware limit: recording
+already runs the encoder and this preview together (and at 1080p, heavier than UVC's 720p).
+
+Plan:
+* After `0x17C38(0, 0x107)` (call at `0x134C4`): post `0x65000000` with `*0x16A5B1`, from a stopped
+  preview, exactly as a state entry does.
+* Before leaving PC camera (the `0x7018` handlers, already hooked as `hk_usb_end`): post
+  `0x65000000, 6` first, so the video-preview state entry finds a stopped preview (re-running the
+  set-up on a running job froze the device: features/zoom.c).
+* Zoom off in PC camera mode (sensor input is 1280×720 there, the zoom levels assume 1920×1080).
+* A Tools setting to keep today's behaviour.
+
+Cost: about 60 B of code; no new memory (the display pool exists already); scaler and memory
+bandwidth as in recording, which is heavier. To check on the device: PC frame rate with and
+without it, unplug and replug, and issue #1 (replug freeze) not made worse.

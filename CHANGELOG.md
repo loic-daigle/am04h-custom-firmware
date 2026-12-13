@@ -48,8 +48,6 @@ Compared with the stock Annlov AM04H firmware.
 - Power-off when an HDMI cable is unplugged: it goes back to the built-in screen.
 - Parking mode / G-sensor wake-up and auto-record.
 - Reverse camera polling.
-- Audio recording: the microscope has no microphone. Videos have no audio track, and the
-  ~400 KB of memory the audio buffers took stays free.
 
 ### Fixed
 - Unplugging the cable in PC camera or SD card mode no longer powers the microscope off ~1 s

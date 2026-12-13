@@ -71,7 +71,6 @@ SYSTEM = [
     (0x1e7f4, 0x266dc, "hk_reclog"),
     (0x1e802, 0x266dc, "hk_reclog"),
     (0x1eab2, 0x266dc, "hk_reclog"),
-    (0x9bc4, 0x9448, "hk_noaudio"),  # record without the (absent) microphone (features/encstep.c)
     (0x9ce4, 0x936c, "hk_enc5"),     # which step of video_encode_start failed (features/encstep.c)
     (0x9394, 0xe0b8, "hk_enc6"),
     (0x9408, 0x266dc, "hk_reclog"),  # encoder start: mailbox ack / queue post / return failures
@@ -80,6 +79,7 @@ SYSTEM = [
     (0xe104, 0x266dc, "hk_reclog"),  # audio start (0xE0B8): queue post / mailbox ack / return failures
     (0xe114, 0x266dc, "hk_reclog"),
     (0xe11c, 0x266dc, "hk_reclog"),
+    (0xe33e, 0x9914, "hk_aud_alloc"),  # audio buffers could not be allocated: 20 (features/encstep.c)
     (0x1eb1a, 0x266dc, "hk_reclog"),
     (0x1eb80, 0x266dc, "hk_reclog"),
     (0x1eb8a, 0x266dc, "hk_reclog"),

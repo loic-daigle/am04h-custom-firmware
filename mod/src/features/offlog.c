@@ -55,7 +55,7 @@ void off_note(uint32_t ret)
  *   10 autodel lock ack failed  11 REC_STOP message  12 REC_RESTART message  13 too short
  *   14 autodel lock failed  15 avi packer stop failed  16 cyclic request failed
  *   17 encoder/audio mailbox ack failed  18 encoder/audio queue post failed  19 encoder/audio
- *   start returned fail
+ *   start returned fail  20 audio buffer allocation failed (memory)
  * "Record fail" (7) is stored as 70 + the step of video_encode_start (0x9C54) that failed:
  *   75 encoder start  76 audio start   (70 = neither: the failure came from elsewhere) */
 #define fw_log ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x266dd)

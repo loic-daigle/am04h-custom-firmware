@@ -125,11 +125,12 @@ first): stock still powers off at 32 scans, fixed build never.
 | Reverse camera | `0x10510`: GPIO 0x45 (rear sensor), 0x44 (reverse gear) | switches the display | not polled (0x1097A) |
 | Kept | low battery shutdown, auto power off (setting), G-sensor "time over" power off (only after a wake, now never) | | |
 
-## No audio recording
+## Audio track (kept)
 
-The microscope has no microphone, but the dashcam SDK always records an audio track:
-`video_encode_preview_start` (0x9B20) writes 1 to the audio info (`*0x15C530`), and encoder
-start (0x936C) then starts the audio task (0xE0B8), which allocates ~400 KB of buffers
-(0x9914). `hk_noaudio` (hook at 0x9BC4, `features/encstep.c`) clears the audio info just before
-the encoder's preview start, so encoder start skips audio (0x9380) and stop skips it too
-(0x94F0 checks the "audio started" flag). Tested in `test_power.py` against the real 0x936C.
+The microscope has no microphone, but the dashcam SDK records an audio track: encoder start
+(0x936C) starts the audio task (0xE0B8), whose start allocates ~400 KB of buffers in one piece
+(0x9914). Turning audio off (clearing the audio info `*0x15C530` before the encoder's preview
+start) was tried on 2026-12-13 and **reverted**: the packer still declares the audio track
+(params 1 / 7 / 8 / 9 at 0x91B4) and, with no audio coming, its writing stalled after 16 video
+frames (MOVI0007: 0.64 s written of a 10 s recording; the next ones 0 frames). Audio stays as in
+stock. If its start fails, the record log shows 76, with 20 when the buffer allocation failed.

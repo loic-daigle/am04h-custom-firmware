@@ -77,8 +77,6 @@ happen:
 * Powering off when the HDMI cable is unplugged. It goes back to the built-in screen.
 * Parking mode, G-sensor wake-up and auto-record.
 * Reverse camera polling.
-* Audio recording: there is no microphone. Videos have no audio track, and the ~400 KB of
-  memory its buffers took stays free.
 
 **Behaviour fixes:**
 * **Motion keeps it awake:** like a motion-detecting camera, the live picture is watched, and
@@ -202,7 +200,7 @@ emulator:
 | `mod/test_zoom.py` | digital zoom: scaler steps / starts, centring, limits, restore |
 | `mod/test_remote.py` | IR remote keys through the key map (zoom from the remote), USB menu keys and overlays |
 | `mod/test_uvc.py` | PC camera JPEG quality: High / Stock / Max, buffer cap, photos unaffected |
-| `mod/test_power.py` | Why it last powered off (every power-off path, kept in the settings); no power-off after unplugging in PC camera mode, through the real routine; record log; recording without audio, through the real encoder start / stop |
+| `mod/test_power.py` | Why it last powered off (every power-off path, kept in the settings); no power-off after unplugging in PC camera mode, through the real routine; record log, with the encoder and audio start failures |
 | `mod/test_dashcam.py` | Dashcam behaviours off, through the firmware's own routines: no auto-delete of videos, no power-off on HDMI unplug, no parking mode / auto-record (`--stock` shows each one on a build without the fix) |
 | `mod/test_usb.py` | USB again without restarting: the PC camera's event handler never arms the watchdog on suspend, the default handler is back after the session, the USB screen never gets frame address 0; the live picture stays on the screen in PC camera mode (start and stop messages) |
 | `mod/audit.py` | 109 screens checked against the layout rules |

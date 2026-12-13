@@ -33,13 +33,12 @@ void rec_note(uint8_t code)
     cfg_set(CFG_RECLOG, code);
 }
 
-/* No audio: the microscope has no microphone, but video_encode_preview_start (0x9B20) always
- * marks audio on (writes 1 to the audio info at *0x15C530). Clearing it before the encoder's
- * preview start (0x9448, called at 0x9BC4) makes encoder start skip the audio task (0x9380:
- * audio info 0 -> no 0xE0B8), so its ~400 KB of buffers are never allocated, and stop skips it
- * too (0x94F0 only stops audio once its "started" flag is set). */
-int hk_noaudio(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+
+/* inside the audio task's start (0xE2FA): its buffer allocation (0x9914, ~400 KB in one
+ * piece). A failure is logged as 20: then memory is what stops recordings. */
+int hk_aud_alloc(uint32_t size)
 {
-    **(volatile uint32_t **)0x15c530 = 0;
-    return ((int (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x9449)(a, b, c, d);
+    int r = ((int (*)(uint32_t))0x9915)(size);
+    if (r < 0) rec_note(20);
+    return r;
 }

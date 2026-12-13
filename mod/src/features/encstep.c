@@ -4,6 +4,7 @@
  * "Record fail". Steps: 5 encoder start (0x936C), 6 audio start (0xE0B8) inside it.
  * (The packer steps 1-4 were checked on the device: they pass.) */
 #include <stdint.h>
+void asset_drop(uint32_t key);                        /* sdk/assets.c */
 
 uint8_t enc_step;
 typedef int (*step_t)(uint32_t, uint32_t, uint32_t);
@@ -17,6 +18,9 @@ static __attribute__((noinline)) int enc_try(uint32_t fn, int step, uint32_t a, 
 void mem_mark_rec(void);                              /* memstat.c */
 int hk_enc5(uint32_t a, uint32_t b, uint32_t c)
 {
+    /* the recorder takes nearly the whole heap: give the menu icons back first (device log
+     * 2026-12-13: after a visit to the menus, the audio's 396 KB found no room) */
+    asset_drop(1 /* T_ICON2 */);
     int r = enc_try(0x936d, 5, a, b, c);
     mem_mark_rec();
     return r;
@@ -42,5 +46,16 @@ int hk_aud_alloc(uint32_t size)
 {
     int r = ((int (*)(uint32_t))0x9915)(size);
     if (r < 0) rec_note(20);
+    return r;
+}
+
+/* leaving the settings menus (0x1BF98, "Exit setting state", its call at 0x1BFA6): the menu
+ * icons go back to the heap before the video state allocates its 2 MB and 1 MB buffers, so those
+ * land where they do after power on. Device log 2026-12-13: after a menu visit everything sat
+ * ~254 KB higher and the audio's 396 KB found no room at the top. */
+uint32_t hk_menu_exit(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+    uint32_t r = ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))0x1274d)(a, b, c, d);
+    asset_drop(1 /* T_ICON2 */);
     return r;
 }

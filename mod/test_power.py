@@ -164,6 +164,30 @@ s.stub(0x936c, lambda uc: 0)
 s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 check(mem() == f"RAM free {mb(t2)} MB, rec block {mb(b2)}", f"after a recording starts: its largest free block ({mem()!r})")
 
+# Recording start gives the menu icons' memory back (device: the audio's 396 KB found no room)
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+rd = lambda a: struct.unpack("<I", bytes(u.mem_read(a, 4)))[0]
+def free_total():
+    cur, tot = rd(0x1769b0 + 8), 0
+    while rd(cur):
+        tot += rd(cur) - rd(cur + 4); cur = rd(cur)
+    return tot
+OUT = 0x1f00000
+for key, typ in ((0x544C0000, 1), (0x544C0001, 1), (0x12B62C, 3)):    # 2 menu icons, the playback pill
+    s.call(syms["asset_t"] | 1, key, typ, OUT)
+before = free_total()
+s.stub(0x936c, lambda uc: 0)
+s.call(syms["hk_enc5"] | 1, 0, 0, 0)
+after = free_total()
+s.call(syms["asset_t"] | 1, 0x12B62C, 3, OUT); still = free_total()
+check(after - before >= 2 * 4608, f"menu icons freed at recording start (+{after - before} B)")
+check(still == after, "live-view / OSD icons (type 3) stay cached: no new allocation")
+s.call(syms["asset_t"] | 1, 0x544C0002, 1, OUT)
+b2 = free_total()
+s.stub(0x1274c, lambda uc: 0)
+s.call(syms["hk_menu_exit"] | 1, 0, 0, 0, 0)
+check(free_total() - b2 >= 4608, "leaving the menus gives the menu icons back too")
+
 # Firmware log to the SD card (features/sdlog.c): lines copied, written out after a recording event
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2
 lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u

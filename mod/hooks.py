@@ -63,7 +63,8 @@ SYSTEM = [
     (0x41eb6, 0x3e940, "hk_uvc_set_events"),  # USB again without restarting (features/usbfix.c)
     (0x133f8, 0x6c90, "hk_usb_frame"),
     (0x134c4, 0x17c38, "hk_pc_mode"),
-    (0x2670a, 0x7d838, "hk_logline"),  # every firmware log line, copied for C:\RECLOG.TXT (features/sdlog.c)   # PC camera: live picture on the screen too (features/pcview.c)
+    (0x2670a, 0x7d838, "hk_logline"),
+    (0x1bfa6, 0x1274c, "hk_menu_exit"),  # leaving the menus: menu icons back to the heap (features/encstep.c)  # every firmware log line, copied for C:\RECLOG.TXT (features/sdlog.c)   # PC camera: live picture on the screen too (features/pcview.c)
     (0x223dc, 0x57d70, "hk_usb_start"),
     (0x1e46e, 0x266dc, "hk_reclog"),  # why a recording stopped (features/offlog.c)
     (0x1e532, 0x266dc, "hk_reclog"),

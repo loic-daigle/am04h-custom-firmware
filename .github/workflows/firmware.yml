@@ -115,7 +115,7 @@ jobs:
           : > notes.md
           [ -f "docs/releases/$VERSION.md" ] && { cat "docs/releases/$VERSION.md"; echo; echo "---"; echo; } >> notes.md
           cat >> notes.md <<NOTES
-          **Install:** copy \`gp_cardvr_upgrade.bin\` to the root of a FAT32 SD card, insert it and power on.
+          **Install:** copy \`gp_cardvr_upgrade.bin\` to the root of the microscope's SD card, insert it and power on. Wait for the update screen to finish, then delete the file from the card: while it is there, the microscope updates again at every power-on.
           \`FW_full.bin\` is the full 2 MB flash image for an SPI programmer (recovery).
           **Back to stock:** rename \`stock_gp_cardvr_upgrade.bin\` to \`gp_cardvr_upgrade.bin\` and install it the same way.
 

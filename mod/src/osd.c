@@ -157,18 +157,10 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     if (*(volatile uint16_t *)0x1941c0 == 0x100) {
         uint32_t now = sys_ticks();
         red_last = (uint8_t)(red != 0); red_at = now;
-        if (stop_on && (!red || now - stop_at > 10000)) {
-            stop_on = 0;
-            if (!red) saved_on = 1, saved_at = now;
-        }
-        if (red) saved_on = 0;                    /* a new recording: no "Saved!" */
-        const char *msg = red && stop_on ? "Saving..." : !red && rec_saved() ? "Saved!" : 0;
-        if (msg) {
-            int w = g_text_tab(fb, msg, 0, 0, 0, 0) + font_ascent() * 2;
-            pill_text(fb, msg, (FB_W - w) / 2, EDGE, 0);
-            return;
-        }
-        if (!red) return;
+        if (stop_on && now - stop_at > 10000) stop_on = 0;          /* never stuck */
+        if (stop_on && !red) stop_on = 0, saved_on = 1, saved_at = now;
+        if (red && !stop_on) saved_on = 0;        /* a new recording: no "Saved!" */
+        if (stop_on || rec_saved() || !red) return;   /* the pill: rec_pill_frame */
     }
     char s[12], *p = s;
     p = two(p, t[0]); *p++ = ':'; p = two(p, t[1]); *p++ = ':'; p = two(p, t[2]);
@@ -177,6 +169,22 @@ void hk_timer(uint16_t *fb, const uint8_t *t, int x, int y, int red)
     (void)y;                                      /* top centre, at the common edge margin */
     pill_text(fb, s, (FB_W - w) / 2, EDGE, red ? (!(OSD_BLINK & 1) ? 1 : 2) : 0);
 }
+
+/* "Saving..." / "Saved!" are drawn on every frame (features list), not from the timer call: the
+ * stock OSD skips the timer for a moment during a stop (neither of its two flags set at 0x82AA),
+ * and "Saving..." vanished before "Saved!" (device). */
+static void rec_pill_frame(uint16_t *fb, int st)
+{
+    if (!st || *(volatile uint16_t *)0x1941c0 != 0x100) return;
+    int mode = cfg_get(CFG_OSD);
+    if (mode == 1 || mode == 2 || !font_ok()) return;
+    if (stop_on && sys_ticks() - stop_at > 10000) stop_on = 0;     /* never stuck */
+    const char *msg = stop_on ? "Saving..." : rec_saved() ? "Saved!" : 0;
+    if (!msg) return;
+    int w = g_text_tab(fb, msg, 0, 0, 0, 0) + font_ascent() * 2;
+    pill_text(fb, msg, (FB_W - w) / 2, EDGE, 0);
+}
+const feature_t feat_recpill = { "recpill", 0, rec_pill_frame, 0 };
 
 void hk_stamp(uint16_t *fb)
 {

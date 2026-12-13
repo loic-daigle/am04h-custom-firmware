@@ -148,5 +148,20 @@ pill(lv, 1); s.call(syms["hk_remote_rec"] | 1, 1)
 a1 = pill(lv, 1); wait(lv, 10500); a2 = pill(lv, 1)
 check(a1 == "Saving" and a2 == "timer", f"remote stop: Saving... too, never more than 10 s ({a1}, {a2})")
 
+# the stock OSD skips the timer call for a moment during a stop: the pill is drawn per frame,
+# so "Saving..." stays until "Saved!" (device: it vanished in between)
+lv = Live(path); u, s, syms = lv.u, lv.s, lv.syms
+lv.state(0x100)
+pill(lv, 1); lv.key(3, 3); wait(lv, 1200)
+def present_region(lv):
+    lv.u.mem_write(lv.fr, lv.img); lv.s.call(lv.syms["hk_present"], 0, lv.fr)
+    o = 2 * (20 * W + 400); return bytes(lv.u.mem_read(lv.fr + o, 2 * 220)), lv.img[o:o + 2 * 220]
+drawn, bg = present_region(lv)
+check(drawn != bg and lv.u.mem_read(lv.syms["stop_on"], 1)[0] == 1, "no timer call for 1.2 s after the stop: Saving... still drawn every frame")
+a = pill(lv, 0); drawn, bg = present_region(lv)
+check(a == "Saved" and drawn != bg, "then Saved! drawn every frame")
+wait(lv, 2100); drawn, bg = present_region(lv)
+check(drawn == bg, "and gone 2 s later")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

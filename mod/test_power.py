@@ -142,26 +142,27 @@ else:
     off = unplug(scans=420)
     check(off is not None and off * 33 > 10000, f"USB-mode flag still set after 10 s: the stock power-off comes back, never stuck on ({off} scans)")
 
-# No audio, both halves (features/encstep.c)
-lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
-H = struct.unpack("<I", bytes(u.mem_read(0x15c538, 4)))[0]   # the main file's encoder handle
-check(s.call(syms["hk_pack_setup"] | 1, H, 0, 0, 0) == 0, "packer set-up (real 0x91B4) still succeeds")
-ctx = struct.unpack("<I", bytes(u.mem_read(H + 4, 4)))[0]
-check(struct.unpack("<I", bytes(u.mem_read(H, 4)))[0] == 0x15ca34, "packer function table pointer untouched (the first build broke it: crash at record start)")
-check(ctx and u.mem_read(ctx + 1, 1)[0] == 0 and u.mem_read(ctx, 1)[0] == 3, "packer context: audio format 0 (no audio track), the rest untouched")
-lv2 = Live(path); H2 = struct.unpack("<I", bytes(lv2.u.mem_read(0x15c538, 4)))[0]; lv2.s.call(0x91b5, H2, 0, 0, 0)
-c2 = struct.unpack("<I", bytes(lv2.u.mem_read(H2 + 4, 4)))[0]
-check(lv2.u.mem_read(c2 + 1, 1)[0] == 1, "...where stock sets 1 (PCM)")
-aud = struct.unpack("<I", bytes(u.mem_read(0x15c530, 4)))[0]
-st = struct.unpack("<I", bytes(u.mem_read(0x15c52c + 8, 4)))[0]
-u.mem_write(aud, struct.pack("<I", 1))
-s.stub(0x9448, lambda uc: 0)
-s.call(syms["hk_noaudio"] | 1)
-check(struct.unpack("<I", bytes(u.mem_read(aud, 4)))[0] == 0, "preview start: audio marked off")
-started = []
-s.stub(0xe0b8, lambda uc: (started.append(1), 0)[1])
-u.mem_write(st + 4, struct.pack("<I", 0x100))
-check(s.call(0x936d) == 0 and not started, "the real encoder start succeeds without starting audio")
+if "hk_noaudio" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hooks.py")).read().split("hk_pack_setup / hk_noaudio kept")[0]:
+    # No audio, both halves (features/encstep.c)
+    lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+    H = struct.unpack("<I", bytes(u.mem_read(0x15c538, 4)))[0]   # the main file's encoder handle
+    check(s.call(syms["hk_pack_setup"] | 1, H, 0, 0, 0) == 0, "packer set-up (real 0x91B4) still succeeds")
+    ctx = struct.unpack("<I", bytes(u.mem_read(H + 4, 4)))[0]
+    check(struct.unpack("<I", bytes(u.mem_read(H, 4)))[0] == 0x15ca34, "packer function table pointer untouched (the first build broke it: crash at record start)")
+    check(ctx and u.mem_read(ctx + 1, 1)[0] == 0 and u.mem_read(ctx, 1)[0] == 3, "packer context: audio format 0 (no audio track), the rest untouched")
+    lv2 = Live(path); H2 = struct.unpack("<I", bytes(lv2.u.mem_read(0x15c538, 4)))[0]; lv2.s.call(0x91b5, H2, 0, 0, 0)
+    c2 = struct.unpack("<I", bytes(lv2.u.mem_read(H2 + 4, 4)))[0]
+    check(lv2.u.mem_read(c2 + 1, 1)[0] == 1, "...where stock sets 1 (PCM)")
+    aud = struct.unpack("<I", bytes(u.mem_read(0x15c530, 4)))[0]
+    st = struct.unpack("<I", bytes(u.mem_read(0x15c52c + 8, 4)))[0]
+    u.mem_write(aud, struct.pack("<I", 1))
+    s.stub(0x9448, lambda uc: 0)
+    s.call(syms["hk_noaudio"] | 1)
+    check(struct.unpack("<I", bytes(u.mem_read(aud, 4)))[0] == 0, "preview start: audio marked off")
+    started = []
+    s.stub(0xe0b8, lambda uc: (started.append(1), 0)[1])
+    u.mem_write(st + 4, struct.pack("<I", 0x100))
+    check(s.call(0x936d) == 0 and not started, "the real encoder start succeeds without starting audio")
 
 # Free memory on the Version page (features/memstat.c): the allocator's block list, walked
 lv = Live(path); s, syms = lv.s, lv.syms

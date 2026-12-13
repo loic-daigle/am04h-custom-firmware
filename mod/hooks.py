@@ -73,8 +73,8 @@ SYSTEM = [
     (0x1e7f4, 0x266dc, "hk_reclog"),
     (0x1e802, 0x266dc, "hk_reclog"),
     (0x1eab2, 0x266dc, "hk_reclog"),
-    (0x9cba, 0x91b4, "hk_pack_setup"),  # no audio track in the file (features/encstep.c)
-    (0x9bc4, 0x9448, "hk_noaudio"),     # ...and no audio task / mic ADC
+    # No audio: OFF. The packer task (0xD354) needs audio frames: without them it writes 6-16 video
+    # frames and stalls (device tests 2026-12-13). hk_pack_setup / hk_noaudio kept in encstep.c.
     (0x9ce4, 0x936c, "hk_enc5"),     # which step of video_encode_start failed (features/encstep.c)
     (0x9394, 0xe0b8, "hk_enc6"),
     (0x9408, 0x266dc, "hk_reclog"),  # encoder start: mailbox ack / queue post / return failures

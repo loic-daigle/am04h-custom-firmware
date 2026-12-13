@@ -40,14 +40,6 @@ void rec_note(uint8_t code)
 }
 
 
-/* inside the audio task's start (0xE2FA): its buffer allocation (0x9914, ~400 KB in one
- * piece). A failure is logged as 20: then memory is what stops recordings. */
-int hk_aud_alloc(uint32_t size)
-{
-    int r = ((int (*)(uint32_t))0x9915)(size);
-    if (r < 0) rec_note(20);
-    return r;
-}
 
 /* leaving the settings menus (0x1BF98, "Exit setting state", its call at 0x1BFA6): the menu
  * icons go back to the heap before the video state allocates its 2 MB and 1 MB buffers, so those

@@ -81,19 +81,11 @@ SYSTEM = [
     (0xe104, 0x266dc, "hk_reclog"),  # audio start (0xE0B8): queue post / mailbox ack / return failures
     (0xe114, 0x266dc, "hk_reclog"),
     (0xe11c, 0x266dc, "hk_reclog"),
+    (0x9982, 0x45658, "hk_aud_free"),  # ...freed as they were taken (features/audmem.c)
     (0xe33e, 0x9914, "hk_aud_alloc"),
     (0x2c58a, 0x30e64, "hk_adc_settle"),   # mic ADC settle: sleep, not a 5.6 s busy-wait (features/encstep.c)
     (0x2c5a0, 0x30e64, "hk_adc_settle"),
     (0xe0ea, 0x4752c, "hk_aud_ackwait"),   # wait 15 s, not 5, for the audio start's reply
-    (0xe3ba, 0xe23c, "hk_at_buf1"),    # trace of the audio start, to RECLOG.TXT (features/audtrace.c)
-    (0xe3d6, 0xe23c, "hk_at_buf2"),
-    (0xe3fc, 0x99bc, "hk_at_set1"),
-    (0xe40c, 0x99ec, "hk_at_set2"),
-    (0x9a4a, 0x2c55c, "hk_at_adc1"),
-    (0x9a4e, 0x2c5b0, "hk_at_adc2"),
-    (0x9a54, 0x2c764, "hk_at_adc3"),
-    (0x9a58, 0x2c648, "hk_at_adc4"),
-    (0xe452, 0x471bc, "hk_at_reply"),  # audio buffers could not be allocated: 20 (features/encstep.c)
     (0x1eb1a, 0x266dc, "hk_reclog"),
     (0x1eb80, 0x266dc, "hk_reclog"),
     (0x1eb8a, 0x266dc, "hk_reclog"),
@@ -189,7 +181,7 @@ def sites():
 KEEP = ["cfg_set"]   # used by tests / future features
 
 SOURCES = ["ui_menu.c", "strings.c", "osd.c", "sdk/gfx.c", "sdk/mem.c", "sdk/assets.c", "sdk/system.c",
-           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/memstat.c", "features/pcview.c", "features/sdlog.c", "features/audtrace.c", "features/zoom.c", "features/uvc.c",
+           "features/features.c", "features/crosshair.c", "features/scale.c", "features/usbname.c", "features/idle.c", "features/offlog.c", "features/dashcam.c", "features/usbfix.c", "features/keymap.c", "features/remote.c", "features/motion.c", "features/encstep.c", "features/audmem.c", "features/memstat.c", "features/pcview.c", "features/sdlog.c", "features/zoom.c", "features/uvc.c",
            "features/freeze.c", "features/debug.c", "screens.c", "menu.c", "defaults.c"]
 
 if __name__ == "__main__":

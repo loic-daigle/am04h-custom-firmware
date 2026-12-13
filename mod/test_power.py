@@ -125,7 +125,7 @@ s.call(syms["hk_reclog"] | 1, 0x82e80, 0, 0, 0)           # "[%s] OSMbox ack Fai
 s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 s.call(syms["hk_reclog"] | 1, 0xa4ea4, 0, 0, 0)
 check(rec().startswith("Record log: 75 17 76"), f"a new attempt starts clean; mailbox ack failure (17), then 75 ({rec()!r})")
-s.stub(0x9914, lambda uc: 0xffffffff)                     # audio task: its ~400 KB buffer allocation fails
+s.stub(0x45590, lambda uc: 0)                             # audio task: no memory at all for its buffers
 check(s.call(syms["hk_aud_alloc"] | 1, 0x60000) == 0xffffffff and rec().startswith("Record log: 20 75"),
       f"audio buffer allocation failure is logged as 20 ({rec()!r})")
 
@@ -163,6 +163,37 @@ check(p and t - t2 >= 1 << 20 and mem() == f"RAM free {mb(t2)} MB, block {mb(b2)
 s.stub(0x936c, lambda uc: 0)
 s.call(syms["hk_enc5"] | 1, 0, 0, 0)
 check(mem() == f"RAM free {mb(t2)} MB, rec block {mb(b2)}", f"after a recording starts: its largest free block ({mem()!r})")
+
+# Audio buffers (features/audmem.c): one 396 KB block, or six 66 KB pieces when the heap is in pieces
+from unicorn import UC_HOOK_CODE
+from unicorn.arm_const import UC_ARM_REG_R0 as AR0, UC_ARM_REG_PC as APC, UC_ARM_REG_LR as ALR
+lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
+rd = lambda a: struct.unpack("<I", bytes(u.mem_read(a, 4)))[0]
+def heap_free():
+    cur, tot = rd(0x1769b0 + 8), 0
+    while rd(cur):
+        tot += rd(cur) - rd(cur + 4); cur = rd(cur)
+    return tot
+aud = rd(0x15c530)
+bufs = lambda: [rd(aud + 0x18 + 4 * i) for i in range(6)]
+f0 = heap_free()
+check(s.call(syms["hk_aud_alloc"] | 1, 0x101f0) == 0, "audio buffers: allocated")
+b = bufs()
+check(all(b[i + 1] - b[i] == 0x101f0 for i in range(5)), "room for one block: six consecutive buffers, as stock")
+s.call(0x9969)
+check(heap_free() == f0 and bufs() == [0] * 6, "freed by the firmware's own 0x9968")
+big_fails = [True]
+def no_big(uc, a, sz, ud):
+    if big_fails[0] and uc.reg_read(AR0) > 0x20000:
+        uc.reg_write(AR0, 0); uc.reg_write(APC, uc.reg_read(ALR))
+u.hook_add(UC_HOOK_CODE, no_big, begin=0x45590, end=0x45590)
+check(s.call(syms["hk_aud_alloc"] | 1, 0x101f0) == 0, "no 396 KB piece: still allocated")
+b = bufs()
+check(all(b) and len(set(b)) == 6 and any(b[i + 1] - b[i] != 0x101f0 for i in range(5)), f"...as six separate buffers ({[hex(x) for x in b]})")
+s.call(0x9969)
+check(heap_free() == f0 and bufs() == [0] * 6, "0x9968 frees all six (nothing leaked)")
+s.call(syms["hk_aud_alloc"] | 1, 0x101f0); s.call(0x9969)
+check(heap_free() == f0, "and again: no leak over repeated recordings")
 
 # Recording start gives the menu icons' memory back (device: the audio's 396 KB found no room)
 lv = Live(path); s, syms, u = lv.s, lv.syms, lv.u
@@ -219,8 +250,6 @@ check("power on (custom firmware" in txt and "] Video Record Fail\n" in txt and 
 ops.clear(); written.clear()
 s.call(syms["sdlog_flush"] | 1)
 check(ops == [], "nothing new: no write")
-s.stub(0x2c55c, lambda uc: 5)                             # audio start trace (features/audtrace.c)
-check(s.call(syms["hk_at_adc1"] | 1, 0, 0, 0, 0) == 5, "a traced audio step passes its result on")   # (its line goes through 0x266DC, stubbed in the emulator)
 # mic ADC settle (0x2C55C): a 200 ms sleep, not the 0x30E64 busy-wait (5.6 s on the device)
 from unicorn.arm_const import UC_ARM_REG_R0 as R0, UC_ARM_REG_R2 as R2
 lv = Live(path); s, syms = lv.s, lv.syms

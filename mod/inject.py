@@ -43,6 +43,7 @@ EXTRA_CAVES = [
     (".text3", 0x71E4C, 0x7221E, "cc03ded32f15164a1c03b3173095ff5865b7df0a"),   # usbh_disconnect_device
     (".text4", 0x73588, 0x73944, "f18036031ec5dc6a31d53331a8c4e72b274d290d"),   # hub port enable/disable
     (".text5", 0x75154, 0x75458, "f3fb1f0b70ef734d453e9dc05b27716b1f1ba4c4"),
+    (".text8", 0x7AE90, 0x7B360, "64c57d88d506c342a37eb336d755d6973ba38f8d"),   # dashcam GPS helpers (with the GPS parser of cave 6)
     (".text7", 0x48A44, 0x48E38, "e91b14ac1933ea21c82522456234c4e847dd6e06"),   # unused FreeRTOS task-notify functions
     (".text6", 0x75C2C, 0x75EF8, "cbb1bbc60730f715c263055ca31f35508876571c"),   # dashcam GPS (LIGOGPSINFO) parser
 ]

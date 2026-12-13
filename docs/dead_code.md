@@ -12,7 +12,8 @@ full, so we reuse stock code that can never run.
 | 0x73588–0x73944 (cave 4: motion.c, usbfix.c) | 956 B | USB hub port enable/disable |
 | 0x75154–0x75458 (cave 5: uvc.c, idle.c, dashcam.c) | 772 B | OHCI start, USB PHY over I2C |
 | 0x75C2C–0x75EF8 (cave 6: memstat.c, usbfix.c, defaults.c, pcview.c) | 716 B | dashcam GPS parser (`LIGOGPSINFO`) |
-| 0x48A44–0x48E38 (cave 7: sdlog.c) | 1012 B | unused FreeRTOS task-notify functions (current TCB 0x18AA14, ICSR 0xE000ED04) |
+| 0x7AE90–0x7B360 (cave 8: audmem.c, remote.c) | 1232 B | dashcam GPS helpers, only called from the GPS code of cave 6 |
+| 0x48A44–0x48E38 (cave 7: sdlog.c, encstep.c) | 1012 B | unused FreeRTOS task-notify functions (current TCB 0x18AA14, ICSR 0xE000ED04) |
 
 The microscope is only ever a USB *device* (Mass Storage or PC Camera, `drv_l2_usbd_*`). The
 host stack comes from the dashcam SDK, where it drove a USB rear camera.
@@ -37,6 +38,8 @@ The tools are in `tools/deadcode/` and run on the decompressed code image `main_
    The ranges only call each other. They form a closed cluster with **0 external references**.
    Cave 6 (GPS) is its own cluster: `union.py 75c2c-75ef8 75fd4-76068` (the parser and its only
    caller, also unreached) reports 0 external references. A microscope has no GPS.
+   Cave 8: `union.py 7ae90-7b360 75c2c-75ef8 75fd4-76068` (with the GPS parser and its caller)
+   reports 0 external references and no byte reached.
    Cave 7: `union.py 48a44-48e38` reports 0 external references and no byte reached: kernel
    functions compiled in but never called or pointed to.
 3. **Bytes are checked before overwriting.** `inject.py` refuses to write cave 2 unless its bytes

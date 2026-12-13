@@ -70,5 +70,14 @@ check(first != [] and again == [], f"remote record: acts once, a repeat right af
 log = [s.call(syms["cfg_get"] | 1, k) for k in (23, 24)]
 check(log == [0, 0], f"a key press writes nothing to the settings (a flash save during a recording shut the device down) ({log})")
 
+# front OK in the video state: always a tap (stock ignores a release after > 24 scan ticks there)
+lv = Live(path)
+lv.state(0x100)
+m = [hex(x) for x in lv.key(3, 30)]
+check(m == ["0x7029", "0x7001"], f"OK held 30 ticks in the video state toggles recording, like a tap ({m})")
+lv.state(0x101)
+m = [hex(x) for x in lv.key(3, 30)]
+check(m == ["0x7001"], f"photo state: a longer OK keeps its stock meaning, not made a tap ({m})")
+
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

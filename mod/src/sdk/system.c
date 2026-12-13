@@ -108,6 +108,12 @@ static void dispatch(uint16_t *p, int ev)
         *p = 0;
         return;
     }
+    ((int (*)(const char *, uint32_t, uint32_t, uint32_t))0x266dd)("key %d ev %d dur %d\r\n", i, (uint32_t)ev, (uint32_t)dur);  /* RECLOG.TXT */
+    /* OK released in the video state: always a tap. The stock handler (0xF249) toggles recording
+     * only for a press of <= 24 scan ticks and ignores longer ones there; while recording the key
+     * task runs late and a tap could measure longer (device: OK did not stop a recording, the
+     * remote did). Stock does nothing for a longer OK in that state, so nothing is lost. */
+    if ((int)i == 3 && ev == KEV_RELEASE && dur > 24 && *(volatile uint16_t *)0x1941c0 == 0x100) *p = dur = 3;
     if (keymap_run((int)i, dur)) { *p = 0; dbg_swallowed++; return; }    /* features/keymap.c */
     for (const feature_t *const *f = features; *f; f++)
         if ((*f)->key && (*f)->key((int)i, ev, dur)) { *p = 0; dbg_swallowed++; return; }
